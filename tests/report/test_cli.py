@@ -115,18 +115,74 @@ def test_deposed_object_is_explained_by_its_label() -> None:
 
 @pytest.mark.parametrize(
     ("content", "message"),
-    [(None, "is a directory"), ("{not json", "not JSON: line 1 column 2")],
-    ids=["directory", "bad-json"],
+    [
+        (None, "is a directory"),
+        ("{not json", "not JSON: line 1 column 2"),
+        ("PK\x03\x04CANARY", "binary plan file (`terraform plan -out`), not JSON: run"),
+    ],
+    ids=["directory", "bad-json", "binary"],
 )
 def test_plan_errors_name_the_file(tmp_path: Path, content: str | None, message: str) -> None:
     plan = tmp_path / "plan.json"
     if content is None:
         plan.mkdir()
     else:
-        plan.write_text(content, encoding="utf-8")
+        plan.write_bytes(content.encode())
     code, _, err = _invoke("analyze", str(plan))
     assert code == cli.Exit.INVALID_INPUT
     assert err.startswith(f"error: {plan}: {message}")
+    assert "CANARY" not in err
+
+
+def _pipe(plan: bytes, *args: str) -> subprocess.CompletedProcess[bytes]:
+    entry = "from tfdiff.cli import main; main()"
+    return subprocess.run(  # noqa: S603  - our interpreter, fixed arguments
+        [sys.executable, "-c", entry, *args], input=plan, capture_output=True, check=False
+    )
+
+
+@pytest.mark.parametrize(
+    "encoding", ["utf-8", "utf-8-sig", "utf-16"], ids=["utf-8", "bom", "powershell-utf-16"]
+)
+def test_plan_piped_to_stdin_is_the_plan_file(encoding: str) -> None:
+    text = Path(AWS).read_text(encoding="utf-8")
+    piped = _pipe(text.encode(encoding), "check", "-", "-f", "json")
+    saved = _pipe(b"", "check", AWS, "-f", "json")
+    assert piped.returncode == saved.returncode == cli.Exit.POLICY_VIOLATION
+    assert piped.stdout == saved.stdout
+
+
+def test_sarif_of_a_piped_plan_points_at_stdin() -> None:
+    piped = _pipe(Path(AWS).read_bytes(), "analyze", "-", "-f", "sarif")
+    results = json.loads(piped.stdout)["runs"][0]["results"]
+    uris = {
+        loc["physicalLocation"]["artifactLocation"]["uri"]
+        for r in results
+        for loc in r["locations"]
+    }
+    assert uris == {"stdin"}
+
+
+@pytest.mark.parametrize(
+    ("plan", "message"),
+    [
+        (b"", "error: stdin: empty: expected the output of `terraform show -json tfplan`"),
+        (b"PK\x03\x04", "error: stdin: binary plan file (`terraform plan -out`), not JSON: pipe"),
+    ],
+    ids=["empty", "binary"],
+)
+def test_bad_stdin_is_invalid_input(plan: bytes, message: str) -> None:
+    piped = _pipe(plan, "analyze", "-")
+    assert piped.returncode == cli.Exit.INVALID_INPUT
+    assert piped.stderr.decode().startswith(message)
+
+
+def test_dot_slash_dash_is_a_file_named_dash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("-").write_bytes(Path(AWS).read_bytes())
+    assert _invoke("check", "./-")[0] == cli.Exit.POLICY_VIOLATION
 
 
 def test_reports_end_lines_with_lf_on_every_platform(tmp_path: Path) -> None:

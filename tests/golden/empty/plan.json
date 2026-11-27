@@ -1,1 +1,1 @@
-{"format_version": "1.2", "terraform_version": "1.16.0", "resource_changes": [], "configuration": {"root_module": {}}}
+{"format_version": "1.2", "planned_values": {"root_module": {}}, "terraform_version": "1.16.0", "resource_changes": [], "configuration": {"root_module": {}}}

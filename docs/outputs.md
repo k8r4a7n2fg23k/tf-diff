@@ -59,7 +59,7 @@ collapsed table of suppressed findings.
 ## SARIF (`-f sarif`)
 
 SARIF 2.1.0 for GitHub code scanning, one result per finding. Each result points at the plan file
-(line 1) with the resource address as a logical location. Levels: critical/high `error`, medium
+(line 1), or `stdin` for a piped plan, with the resource address as a logical location. Levels: critical/high `error`, medium
 `warning`, low/info `note`; rules also carry `security-severity`. `partialFingerprints` hash the
 rule id, address and evidence labels (attribute paths, never values), so alerts stay the same
 across runs.

@@ -28,6 +28,16 @@ from tfdiff.model.values import (
 from tfdiff.terraform.references import MAX_NESTING, Configuration, config_address, read
 
 MAX_SIZE = 512 * 1024 * 1024
+# `terraform plan -out` writes a zip archive
+PLAN_FILE = b"PK\x03\x04"
+# what `terraform show` / `terraform plan` print without -json, in either tool's wording
+TEXT_PLAN = re.compile(
+    r"(?:Terraform|OpenTofu) (?:used the selected providers|will perform)"
+    r"|No changes\.|: Refreshing state\.\.\.|: Reading\.\.\."
+)
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+SHOW_JSON = "`terraform show -json tfplan`"
+SAVE_AND_SHOW = f"run `terraform plan -out=tfplan`, then {SHOW_JSON}"
 SUPPORTED_FORMAT = (1, 2)
 # below these keys a validation error location is made of plan data (map keys of a secret, say)
 VALUE_KEYS = frozenset(
@@ -104,13 +114,16 @@ def parse(text: str) -> Plan:
             gc.enable()
 
 
-def _parse(text: str) -> Plan:
+def _load(text: str) -> dict[str, object]:
     if len(text) > MAX_SIZE:
         raise InputError(f"plan is longer than {MAX_SIZE} characters")
+    # not strip(): that copies the whole plan
+    if not text or text.isspace():
+        raise InputError(f"empty: expected the output of {SHOW_JSON}")
     try:
         document = json.loads(text, parse_constant=_not_finite, parse_float=_finite)
     except json.JSONDecodeError as error:
-        raise InputError(f"not JSON: line {error.lineno} column {error.colno}") from None
+        raise InputError(_not_json(text, error)) from None
     except RecursionError:
         raise InputError("JSON nesting is too deep") from None
     except ValueError:
@@ -118,11 +131,19 @@ def _parse(text: str) -> Plan:
         raise InputError("plan JSON holds a number with too many digits") from None
     if not isinstance(document, dict):
         raise InputError("plan JSON must be an object")
+    return document
+
+
+def _parse(text: str) -> Plan:
+    document = _load(text)
     version = document.get("format_version")
     if not isinstance(version, str):
         raise InputError("format_version: missing or not a string")
     # before validation: a newer major format fails on its version, not on a renamed field
     minor = _minor(version)
+    # every plan has it, even an empty one; without it the rest would read as "no changes"
+    if "planned_values" not in document:
+        raise InputError(_not_a_plan(document))
     raw = _validate(document)
     warnings = _check_format(raw, minor)
     nodes = {resource.address for resource in raw.resource_changes}
@@ -180,6 +201,31 @@ def _finite(text: str) -> float:
 
 def _not_finite(text: str) -> float:
     raise InputError(f"plan JSON holds {text}, which is not valid JSON")
+
+
+def _not_json(text: str, error: json.JSONDecodeError) -> str:
+    if error.msg == "Extra data" and _is_log(text.partition("\n")[0]):
+        return f"a `terraform plan -json` log, not a plan: {SAVE_AND_SHOW}"
+    # failed on the first character: the input never started as JSON
+    started = not text[: error.pos].strip()
+    if started and TEXT_PLAN.search(ANSI.sub("", text[:4096])):
+        return f"terraform's text output, not JSON: run {SHOW_JSON}"
+    return f"not JSON: line {error.lineno} column {error.colno}"
+
+
+def _is_log(line: str) -> bool:
+    try:
+        first = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(first, dict) and "@level" in first
+
+
+def _not_a_plan(document: dict[str, object]) -> str:
+    # `terraform show -json` without a plan file prints the state, or only the version if none
+    if "values" in document or document.keys() == {"format_version"}:
+        return f"state, not a plan (`terraform show -json` without a plan file): {SAVE_AND_SHOW}"
+    return f"not a plan (no planned_values): expected the output of {SHOW_JSON}"
 
 
 def _validate(document: dict[str, object]) -> RawPlan:

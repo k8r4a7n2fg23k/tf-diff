@@ -75,6 +75,7 @@ def plan_text(*changes: Raw, configuration: object = None, **extra: object) -> s
     document: Raw = {
         "format_version": "1.2",
         "terraform_version": "1.16.0",
+        "planned_values": {"root_module": {}},
         "resource_changes": list(changes),
         **extra,
     }

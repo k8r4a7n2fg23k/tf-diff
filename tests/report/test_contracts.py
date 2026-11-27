@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import sys
@@ -356,6 +357,24 @@ def test_reader_closing_the_pipe_keeps_the_verdict(
     process.stdout.close()
     lines = process.stderr.read().decode().splitlines()
     assert (process.wait(timeout=120), lines) == (code, stderr)
+
+
+@pytest.mark.parametrize("args", [["--help"], ["check", "--help"], ["rules"]])
+def test_help_into_a_closed_pipe_is_success(args: list[str]) -> None:
+    # click prints help while it parses arguments, before any command body and its guard
+    read, write = os.pipe()
+    os.close(read)
+    try:
+        done = subprocess.run(  # noqa: S603  - our interpreter, fixed arguments
+            [sys.executable, "-c", "from tfdiff.cli import main; main()", *args],
+            stdout=write,
+            stderr=subprocess.PIPE,
+            check=False,
+            timeout=120,
+        )
+    finally:
+        os.close(write)
+    assert (done.returncode, done.stderr.decode()) == (cli.Exit.SUCCESS, "")
 
 
 def test_markdown_keeps_odd_for_each_keys_inside_their_cell() -> None:

@@ -139,7 +139,7 @@ def test_unknown_fields_are_ignored() -> None:
 
 
 def test_newer_minor_format_warns() -> None:
-    plan = parse(json.dumps({"format_version": "1.9", "resource_changes": []}))
+    plan = parse(json.dumps({"format_version": "1.9", "planned_values": {}}))
     assert plan.warnings[0].startswith("plan format 1.9 is newer")
 
 
@@ -154,9 +154,13 @@ def test_newer_minor_format_warns() -> None:
             CompatibilityError,
             "plan format 2.0 is not supported",
         ),
-        ({"format_version": "1.2", "errored": True}, InputError, "errors while planning"),
         (
-            {"format_version": "1.2", "resource_changes": [{"address": "x"}]},
+            {"format_version": "1.2", "planned_values": {}, "errored": True},
+            InputError,
+            "errors while planning",
+        ),
+        (
+            {"format_version": "1.2", "planned_values": {}, "resource_changes": [{"address": "x"}]},
             InputError,
             "resource_changes.0.change: Field required",
         ),
@@ -191,6 +195,47 @@ def test_newer_minor_format_warns() -> None:
 def test_bad_input_is_rejected(document: JsonValue, error: type[Exception], message: str) -> None:
     with pytest.raises(error, match=message) as caught:
         parse(json.dumps(document))
+    assert "CANARY" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (" \n", "empty: expected the output of `terraform show -json tfplan`"),
+        (
+            "\nTerraform used the selected providers to generate the following execution\n",
+            "terraform's text output, not JSON",
+        ),
+        ("\x1b[0m\x1b[1m\x1b[32mNo changes.\x1b[0m\x1b[1m Your infrastructure", "text output"),
+        ('aws_db_instance.a: Refreshing state... [id=CANARY-db]\n{"x": 1}', "text output"),
+        (
+            '{"@level":"info","@message":"CANARY-1","type":"version"}\n{"@level":"info"}\n',
+            "a `terraform plan -json` log, not a plan",
+        ),
+        ('{"format_version":"1.0","values":{"root_module":{"CANARY-k":1}}}', "state, not a plan"),
+        ('{"format_version":"1.0"}', "state, not a plan"),
+        ('{"format_version":"1.0","valid":true,"diagnostics":[]}', r"not a plan \(no planned_v"),
+        ("CANARY plan for prod", "not JSON: line 1 column 1"),
+        ('{"CANARY": No changes.}', "not JSON: line 1 column 12"),
+        ('{"a":1}\n{"b":"CANARY"}', "not JSON: line 2 column 1"),
+    ],
+    ids=[
+        "blank",
+        "text",
+        "ansi",
+        "refresh",
+        "log",
+        "state",
+        "no-state",
+        "other",
+        "words",
+        "inside-json",
+        "lines",
+    ],
+)
+def test_wrong_terraform_output_is_named(text: str, message: str) -> None:
+    with pytest.raises(InputError, match=message) as caught:
+        parse(text)
     assert "CANARY" not in str(caught.value)
 
 
@@ -652,7 +697,11 @@ CHANGE = st.fixed_dictionaries(
 )
 DOCUMENTS = st.fixed_dictionaries(
     {"format_version": st.sampled_from(["1.0", "1.2", "0.1", "x"]) | JSON},
-    optional={"resource_changes": st.lists(CHANGE, max_size=3) | JSON, "configuration": JSON},
+    optional={
+        "planned_values": JSON,
+        "resource_changes": st.lists(CHANGE, max_size=3) | JSON,
+        "configuration": JSON,
+    },
 )
 
 
@@ -682,6 +731,7 @@ MASKS = st.booleans() | OBJECTS
 PLANS = st.fixed_dictionaries(
     {
         "format_version": st.just("1.2"),
+        "planned_values": st.just({}),
         "resource_changes": st.lists(
             st.fixed_dictionaries(
                 {

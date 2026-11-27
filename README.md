@@ -48,6 +48,7 @@ Python 3.10 or newer.
 uv sync
 terraform plan -out=tfplan && terraform show -json tfplan > tfplan.json
 uv run tf-diff analyze tfplan.json --environment production
+terraform show -json tfplan | uv run tf-diff check -      # - reads the plan from stdin
 ```
 
 OpenTofu works the same way: `tofu plan -out=tfplan && tofu show -json tfplan > tfplan.json`.
@@ -55,14 +56,17 @@ The report header says which one made the plan. It can tell from the provider re
 that only uses built-in providers (like `terraform_data`) shows "Terraform or OpenTofu".
 
 ```
-tf-diff analyze PLAN [-f terminal|json|markdown|sarif]     full report, always exits 0
+tf-diff analyze PLAN [-f terminal|json|markdown|sarif]     full report, exits 0 on any findings
 tf-diff check PLAN [--fail-on SEV] [--fail-on-confidence low|high]
                                                            same report, exits 1 on a finding at
-                                                           --fail-on (default high)
+                                                           or above --fail-on (default high)
 tf-diff explain PLAN ADDRESS                               one resource in detail
 tf-diff graph PLAN [--resource ADDR [--to ADDR]] [-f json]
 tf-diff rules | schema | version
 ```
+
+PLAN is a file, or `-` for stdin. Windows PowerShell 5.1 turns non-ASCII text in a pipe into
+`?`, so pass a file there.
 
 `check` only fails on high-confidence findings by default. Low-confidence ones (the deciding
 value is unknown until apply) are still reported, and stderr says how many were skipped.
@@ -72,7 +76,7 @@ value is unknown until apply) are still reported, and stderr says how many were 
 to resource tags.
 
 Exit codes: `0` ok, `1` check failed, `2` bad input (plan, address or CLI option), `3` bad config,
-`4` bug.
+`4` bug, `130` Ctrl-C.
 
 ## Config
 

@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import typer
 from rich.console import Console
+from typer.core import TyperGroup
 from typing_extensions import override
 
 from tfdiff import __version__, config
@@ -29,7 +30,7 @@ from tfdiff.model.report import Report
 from tfdiff.model.settings import Settings
 from tfdiff.report import document, markdown, sarif, terminal
 from tfdiff.rules.registry import RULES, RULES_VERSION
-from tfdiff.terraform.parser import MAX_SIZE, parse
+from tfdiff.terraform.parser import MAX_SIZE, PLAN_FILE, parse
 
 
 class Exit(IntEnum):
@@ -54,17 +55,63 @@ class GraphFormat(StrEnum):
     JSON = "json"
 
 
+@contextmanager
+def _closed_pipe() -> Iterator[None]:
+    try:
+        yield
+    except OSError as error:
+        # windows reports a write to a closed pipe as EINVAL, posix as EPIPE
+        if error.errno not in {errno.EPIPE, errno.EINVAL}:
+            raise
+        # the interpreter flushes stdout again at exit; point it at devnull so that flush is quiet
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        raise typer.Exit(0) from None
+
+
+class _Group(TyperGroup):
+    """Help piped into `head` exits 0, like a report does.
+
+    click prints help while it parses arguments, before any command runs; typer turns the
+    closed pipe into exit 1 on posix and lets it through as an internal error on Windows.
+    """
+
+    # typer's own annotation is its vendored click Context, which differs between versions
+    @override
+    def make_context(  # type: ignore[override]  # see above
+        self,
+        info_name: str | None,
+        args: list[str],
+        parent: typer.Context | None = None,
+        **extra: object,
+    ) -> typer.Context:
+        with _closed_pipe():
+            return super().make_context(info_name, args, parent, **extra)  # type: ignore[return-value]  # see above
+
+    @override
+    def invoke(self, ctx: typer.Context) -> object:  # type: ignore[override]  # see above
+        with _closed_pipe():
+            return super().invoke(ctx)
+
+
 # pretty exceptions print locals, and locals hold plan values: off
 app = typer.Typer(
+    cls=_Group,
     no_args_is_help=True,
     add_completion=False,
     pretty_exceptions_enable=False,
     help="Explain Terraform plans and flag risky infrastructure changes.",
 )
 
+# str, not Path: Path("./-") == Path("-"), and `./-` has to stay a file named "-"
 PlanArg = Annotated[
-    Path, typer.Argument(help="Output of `terraform show -json <planfile>`.", show_default=False)
+    str,
+    typer.Argument(
+        help="Output of `terraform show -json <planfile>`; - reads it from stdin.",
+        metavar="PLAN",
+        show_default=False,
+    ),
 ]
+STDIN = "-"
 ConfigOpt = Annotated[
     Path | None, typer.Option("--config", "-c", help=f"Config file (default: ./{config.FILENAME}).")
 ]
@@ -116,23 +163,56 @@ def _decode(raw: bytes) -> str:
     return raw.decode("utf-8-sig")
 
 
-def _read_plan(path: Path) -> Plan:
+def _read_plan(plan: str) -> Plan:
+    name = "stdin" if plan == STDIN else plan
+    raw = _stdin() if plan == STDIN else _file(plan)
+    if raw.startswith(PLAN_FILE):
+        if plan == STDIN:
+            fix = "pipe `terraform show -json tfplan` in"
+        else:
+            fix = f"run `terraform show -json {plan} > {plan}.json`"
+        raise InputError(f"{name}: binary plan file (`terraform plan -out`), not JSON: {fix}")
+    try:
+        return parse(_decode(raw))
+    except UnicodeDecodeError:
+        raise InputError(f"{name}: not UTF-8 or UTF-16 text") from None
+    except InputError as error:
+        raise type(error)(f"{name}: {error}") from None
+
+
+def _file(plan: str) -> bytes:
+    # messages name the plan as typed: Path drops `./` and flips slashes on Windows
+    path = Path(plan)
     try:
         if path.is_dir():
-            raise InputError(f"{path}: is a directory, expected the plan JSON file")
-        if path.stat().st_size > MAX_SIZE:
-            raise InputError(f"{path}: larger than {MAX_SIZE} bytes")
-        text = _decode(path.read_bytes())
+            raise InputError(f"{plan}: is a directory, expected the plan JSON file")
+        # read, not stat: a FIFO or `<(terraform show -json tfplan)` has no size until it is read
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_SIZE + 1)
     except FileNotFoundError:
-        raise InputError(f"{path}: no such file") from None
-    except UnicodeDecodeError:
-        raise InputError(f"{path}: not UTF-8 or UTF-16 text") from None
+        raise InputError(f"{plan}: no such file") from None
     except OSError as error:
-        raise InputError(f"{path}: cannot read ({error.strerror})") from None
-    try:
-        return parse(text)
-    except InputError as error:
-        raise type(error)(f"{path}: {error}") from None
+        raise InputError(f"{plan}: cannot read ({error.strerror})") from None
+    return _bounded(plan, raw)
+
+
+def _stdin() -> bytes:
+    # `<&-` starts us without stdin, like `>&-` without stdout in main()
+    if sys.stdin is None:
+        raise InputError("stdin: closed")
+    # nobody types a plan by hand: waiting for one looks like a hang
+    if sys.stdin.isatty():
+        raise InputError(
+            "stdin: is a terminal; pipe the plan in (terraform show -json tfplan | tf-diff check -)"
+        )
+    return _bounded("stdin", sys.stdin.buffer.read(MAX_SIZE + 1))
+
+
+def _bounded(name: str, raw: bytes) -> bytes:
+    # read one byte over the limit: enough to know, without holding an unbounded stream
+    if len(raw) > MAX_SIZE:
+        raise InputError(f"{name}: larger than {MAX_SIZE} bytes")
+    return raw
 
 
 def _settings(
@@ -176,7 +256,7 @@ def _pipe_guard() -> Iterator[None]:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
-def _emit(report: Report, output: Format, plan: Path) -> None:
+def _emit(report: Report, output: Format, plan: str) -> None:
     with _pipe_guard():
         match output:
             case Format.TERMINAL:
@@ -186,9 +266,17 @@ def _emit(report: Report, output: Format, plan: Path) -> None:
             case Format.MARKDOWN:
                 sys.stdout.write(markdown.render(report))
             case Format.SARIF:
-                # an absolute Windows path as posix reads as a URI with scheme "C"
-                location = plan.as_uri() if plan.is_absolute() else quote(plan.as_posix())
-                sys.stdout.write(sarif.render(report, location))
+                sys.stdout.write(sarif.render(report, _artifact(plan)))
+
+
+def _artifact(plan: str) -> str:
+    # the plan JSON has no .tf positions: the uri only says which plan it was;
+    # fingerprints leave the uri out, so only the shown path changes
+    if plan == STDIN:
+        return "stdin"
+    path = Path(plan)
+    # an absolute Windows path as posix reads as a URI with scheme "C"
+    return path.as_uri() if path.is_absolute() else quote(path.as_posix())
 
 
 @app.command()
@@ -249,7 +337,9 @@ def check(  # noqa: PLR0913, PLR0917  - Typer: one parameter per option
 @app.command()
 def explain(
     plan: PlanArg,
-    address: Annotated[str, typer.Argument(help="Full resource address.", show_default=False)],
+    address: Annotated[
+        str, typer.Argument(help="Full resource address.", metavar="ADDRESS", show_default=False)
+    ],
     config_path: ConfigOpt = None,
     environment: EnvironmentOpt = None,
 ) -> None:
@@ -265,11 +355,16 @@ def explain(
 @app.command()
 def graph(
     plan: PlanArg,
-    resource: Annotated[str | None, typer.Option(help="Show one resource's neighbourhood.")] = None,
-    to: Annotated[
-        str | None, typer.Option(help="With --resource: dependency path to here.")
+    resource: Annotated[
+        str | None, typer.Option(help="Show one resource's neighbourhood.", metavar="ADDRESS")
     ] = None,
-    output: Annotated[GraphFormat, typer.Option("--format", "-f")] = GraphFormat.TERMINAL,
+    to: Annotated[
+        str | None,
+        typer.Option(help="With --resource: dependency path to here.", metavar="ADDRESS"),
+    ] = None,
+    output: Annotated[
+        GraphFormat, typer.Option("--format", "-f", help="Graph format.")
+    ] = GraphFormat.TERMINAL,
 ) -> None:
     """Print the dependency graph, or one resource's dependencies and blast radius."""
     with _exit_codes():
