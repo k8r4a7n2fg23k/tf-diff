@@ -6,7 +6,7 @@ from tfdiff.analysis.explain import why
 from tfdiff.analysis.score import score
 from tfdiff.model.errors import InputError
 from tfdiff.model.findings import Finding, order
-from tfdiff.model.graph import blast_radius
+from tfdiff.model.graph import BlastRadius, blast_radius
 from tfdiff.model.plan import QUIET, Change, Plan
 from tfdiff.model.report import Assessment, Report, Suppressed
 from tfdiff.model.settings import Settings, Suppression
@@ -39,7 +39,11 @@ def analyze(plan: Plan, settings: Settings) -> Report:
             change=change,
             attributes=attributes,
             environment=environment(change, settings, fallback),
-            blast=blast_radius(plan.graph, change.address),
+            # the graph's edges reach the live object at the address; a deposed one is
+            # create_before_destroy's leftover and nothing depends on it any more
+            blast=BlastRadius((), ())
+            if change.deposed
+            else blast_radius(plan.graph, change.address),
             settings=settings,
         )
         raised = sorted(

@@ -83,6 +83,12 @@ def transition(path: Path, before: Value, after: Value) -> Evidence:
     return Evidence(show_path(path), f"{show(before)} -> {show(after)}")
 
 
+# maps whose keys the author names: `tags.encrypted = "false"` is just a tag
+FREE_FORM = frozenset({"tags", "tags_all", "labels", "variables"})
+
+
 def leaf(path: Path) -> str:
-    """Last named segment: `ingress[0].cidr_blocks[1]` -> `cidr_blocks`."""
+    """Last named segment: `ingress[0].cidr_blocks[1]` -> `cidr_blocks`; "" in a free-form map."""
+    if any(part in FREE_FORM for part in path[:-1]):
+        return ""
     return next(part for part in reversed(path) if isinstance(part, str))

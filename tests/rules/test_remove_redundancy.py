@@ -28,7 +28,7 @@ def test_zone_spread_falling_to_one(
         before={"availability_zones": ZONES},
         after=None if after is None else {"availability_zones": after},
     )
-    titles = [item.title for item in redundancy(context(raw))]
+    titles = [finding.title for finding in redundancy(context(raw))]
     assert titles == (["Redundancy removed"] if fires else [])
 
 
@@ -61,7 +61,7 @@ def test_multi_az_turned_off(before: object, after: object, fires: bool) -> None
     raw = resource_change(
         "aws_db_instance.main", before={"multi_az": before}, after={"multi_az": after}
     )
-    assert [item.title for item in redundancy(context(raw))] == (
+    assert [finding.title for finding in redundancy(context(raw))] == (
         ["Multi-AZ disabled"] if fires else []
     )
 
@@ -81,7 +81,7 @@ def test_multi_az_after_other_changes() -> None:
         before={"allocated_storage": 100, "multi_az": True},
         after={"allocated_storage": 200, "multi_az": False},
     )
-    assert [item.title for item in redundancy(context(raw))] == ["Multi-AZ disabled"]
+    assert [finding.title for finding in redundancy(context(raw))] == ["Multi-AZ disabled"]
 
 
 @pytest.mark.parametrize(
@@ -112,7 +112,9 @@ def test_sensitive_spread_hides_its_length(
         after_sensitive={"subnets": True},
     )
     found = redundancy(context(raw))
-    assert [(item.confidence, item.reason, item.evidence[-1].text) for item in found] == expected
+    assert [
+        (finding.confidence, finding.reason, finding.evidence[-1].text) for finding in found
+    ] == expected
 
 
 def test_every_spread_list_is_checked() -> None:
@@ -122,7 +124,7 @@ def test_every_spread_list_is_checked() -> None:
         before={"availability_zones": ZONES[:1], "subnets": ["a", "b", "c"]},
         after={"availability_zones": ZONES[:1], "subnets": ["a"]},
     )
-    assert [item.title for item in redundancy(context(raw))] == ["Redundancy removed"]
+    assert [finding.title for finding in redundancy(context(raw))] == ["Redundancy removed"]
 
 
 def test_unchanged_sensitive_spread_does_not_stop_the_walk() -> None:
@@ -132,4 +134,4 @@ def test_unchanged_sensitive_spread_does_not_stop_the_walk() -> None:
         after={"availability_zones": ZONES, "subnets": ["a"]},
         after_sensitive={"availability_zones": True},
     )
-    assert [item.title for item in redundancy(context(raw))] == ["Redundancy removed"]
+    assert [finding.title for finding in redundancy(context(raw))] == ["Redundancy removed"]

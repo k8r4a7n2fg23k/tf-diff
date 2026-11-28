@@ -45,14 +45,19 @@ def _assess(
     if protocol in ALL_PROTOCOLS:
         return Severity.CRITICAL, Confidence.HIGH
     if low is None or high is None:
-        return Severity.HIGH, Confidence.LOW
+        # whatever the other bound turns out to be, the range starts or ends on the known one
+        known = {int(bound) for bound in (low, high) if bound is not None}
+        return Severity.CRITICAL if known & ADMIN_PORTS else Severity.HIGH, Confidence.LOW
+    severity = (
+        Severity.CRITICAL if any(low <= port <= high for port in ADMIN_PORTS) else Severity.HIGH
+    )
+    # an unknown protocol may still turn out to be icmp, or udp on a web port: keep the port
+    # verdict, drop the certainty
+    if protocol == "?":
+        return severity, Confidence.LOW
     if low == high and int(low) in WEB_PORTS:
         return None
-    # an unknown protocol may still turn out to be icmp: keep the port verdict, drop the certainty
-    confidence = Confidence.LOW if protocol == "?" else Confidence.HIGH
-    if any(low <= port <= high for port in ADMIN_PORTS):
-        return Severity.CRITICAL, confidence
-    return Severity.HIGH, confidence
+    return severity, Confidence.HIGH
 
 
 def _openings_of_rule(
@@ -94,6 +99,16 @@ def _cidrs(attributes: Attributes, prefix: Path) -> list[Value]:
     return found
 
 
+def _ingress(attributes: Attributes) -> list[Attributes]:
+    """Leaves of each `ingress` entry, relative to it, in index order."""
+    # one pass: a lookup per entry over the whole group took 28 s on 1000 rules
+    rules: dict[int, list[tuple[Path, Value]]] = {}
+    for path, value in attributes:
+        if len(path) > 1 and path[0] == "ingress" and isinstance(path[1], int):
+            rules.setdefault(path[1], []).append((path[2:], value))
+    return [tuple(rules[index]) for index in sorted(rules)]
+
+
 # the whole rule list unknown: a dynamic block over a value computed at apply, say
 HIDDEN = Opening("?", "?", "(known after apply)", Severity.HIGH, Confidence.LOW)
 
@@ -105,10 +120,8 @@ def openings(kind: str, attributes: Attributes) -> frozenset[Opening]:
             return frozenset({HIDDEN})
         return frozenset(
             opening
-            for index in indexes(attributes, ("ingress",))
-            for opening in _openings_of_rule(
-                attributes, ("ingress", index), "protocol", _cidrs(attributes, ("ingress", index))
-            )
+            for rule in _ingress(attributes)
+            for opening in _openings_of_rule(rule, (), "protocol", _cidrs(rule, ()))
         )
     if kind == "aws_security_group_rule":
         direction = value_at(attributes, ("type",))

@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.5.0",
-    "rules_version": "1"
+    "rules_version": "2"
   },
   "plan": {
     "format_version": "1.2",

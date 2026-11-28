@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 from tfdiff.model.findings import Confidence, Evidence, Finding, Severity
 from tfdiff.model.plan import Action
-from tfdiff.model.values import Path, Unknown, flag, value_at
+from tfdiff.model.values import NULL, Path, Unknown, flag, value_at
 from tfdiff.rules.rule import Context, Rule, finding, transition
 
 ID = "s3-public-access-weakened"
@@ -22,14 +22,20 @@ def evaluate(context: Context) -> Iterator[Finding]:
         return
     # a deposed delete is create_before_destroy cleanup: the new block is already in place
     if change.action is Action.DELETE and not change.deposed:
-        yield finding(
-            context,
-            ID,
-            Severity.HIGH,
-            "S3 public access block removed",
-            "deleting the block lets bucket policies and ACLs make data public",
-            [Evidence("resource", change.resource.type)],
-        )
+        # a block with every guard off protects nothing, so removing it weakens nothing
+        on = [path for path in FLAGS if flag(value_at(change.before, path)) is True]
+        if on:
+            yield finding(
+                context,
+                ID,
+                Severity.HIGH,
+                "S3 public access block removed",
+                f"deleting the block turns off {len(on)} public access guard(s)",
+                [
+                    Evidence("resource", change.resource.type),
+                    *(transition(path, value_at(change.before, path), NULL) for path in on),
+                ],
+            )
         return
     if change.action not in {Action.UPDATE, Action.REPLACE}:
         return

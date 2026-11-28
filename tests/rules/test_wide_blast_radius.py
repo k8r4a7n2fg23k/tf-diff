@@ -29,7 +29,7 @@ def test_many_dependents_of_destructive_change(
     after = None if actions == ("delete",) else {"ami": "b"}
     raw = resource_change("aws_vpc.main", actions=actions, before={"ami": "a"}, after=after)
     found = list(blast.evaluate(context(raw, blast=_radius(direct, indirect))))
-    assert [item.title for item in found] == (["Wide blast radius"] if fires else [])
+    assert [finding.title for finding in found] == (["Wide blast radius"] if fires else [])
 
 
 def test_long_dependent_list_is_cut() -> None:

@@ -19,7 +19,7 @@ def test_public_endpoint(
 ) -> None:
     raw = resource_change("aws_db_instance.main", actions=actions, before=before, after=after)
     found = list(rds.public(context(raw)))
-    assert [item.title for item in found] == (
+    assert [finding.title for finding in found] == (
         ["Database becomes publicly accessible"] if fires else []
     )
 

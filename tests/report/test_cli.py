@@ -82,7 +82,7 @@ def test_listing_commands() -> None:
         rule.id for rule in RULES
     )
     _, version, _ = _invoke("version")
-    assert version.startswith(f"tf-diff {__version__} (rules 1, report schema 2)")
+    assert version.startswith(f"tf-diff {__version__} (rules 2, report schema 2)")
     _, schema, _ = _invoke("schema")
     assert json.loads(schema)["title"] == "tf-diff report, schema version 2"
 

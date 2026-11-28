@@ -59,7 +59,7 @@ def _confidences(
         after_unknown={attribute: [dict.fromkeys(block, True)] if block is not None else True},
     )
     found = evaluate(context(raw, configuration=configuration(raw, "other", *configured)))
-    return [item.confidence for item in found]
+    return [finding.confidence for finding in found]
 
 
 @pytest.mark.parametrize(("evaluate", "address", "before"), CASES)

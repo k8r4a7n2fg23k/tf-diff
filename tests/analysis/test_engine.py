@@ -13,6 +13,7 @@ from factories import GOLDEN, plan_text, resource_change
 from tfdiff.analysis.engine import analyze, environment, lookup
 from tfdiff.model.errors import InputError
 from tfdiff.model.findings import Severity
+from tfdiff.model.plan import Action
 from tfdiff.model.report import Report
 from tfdiff.model.settings import Settings, Suppression
 from tfdiff.report import document, markdown, sarif, terminal
@@ -32,7 +33,9 @@ def test_tag_sets_environment_and_settings_override_it() -> None:
     (change,) = plan.changes
     assert environment(change, Settings()) == "production"
     assert environment(change, Settings(environment="staging")) == "staging"
-    assert [item.rule for item in analyze(plan, Settings(environment="staging")).findings] == []
+    assert [
+        finding.rule for finding in analyze(plan, Settings(environment="staging")).findings
+    ] == []
 
 
 def test_settings_disable_and_override() -> None:
@@ -73,7 +76,7 @@ def test_ignored_resource_does_not_stop_the_rest() -> None:
         )
     )
     report = analyze(plan, Settings(ignore=("aws_instance.a",)))
-    assert [item.address for item in report.findings] == ["aws_instance.b"]
+    assert [finding.address for finding in report.findings] == ["aws_instance.b"]
     assert report.ignored == ("aws_instance.a",)
 
 
@@ -116,9 +119,59 @@ def test_environment_comes_only_from_tags() -> None:
 )
 def test_score_by_hand(address: str, value: int, factors: tuple[str, ...]) -> None:
     report = analyze(parse(AWS.read_text(encoding="utf-8")), Settings())
-    (item,) = (item for item in report.assessments if item.change.address == address)
-    assert item.score is not None
-    assert (item.score.value, item.score.factors) == (value, factors)
+    (assessment,) = (
+        assessment for assessment in report.assessments if assessment.change.address == address
+    )
+    assert assessment.score is not None
+    assert (assessment.score.value, assessment.score.factors) == (value, factors)
+
+
+@pytest.mark.parametrize("actions", [("forget", "create"), ("create", "forget")])
+def test_a_replace_that_forgets_the_old_object_loses_no_data(actions: tuple[str, ...]) -> None:
+    raw = resource_change(
+        "aws_db_instance.main",
+        actions=actions,
+        before={"engine": "postgres", "skip_final_snapshot": True},
+        after={"engine": "postgres", "skip_final_snapshot": True},
+        reason="replace_because_cannot_update",
+    )
+    report = analyze(parse(plan_text(raw)), Settings(environment="production"))
+    (assessment,) = report.assessments
+    assert (assessment.change.action, assessment.change.actions) == (Action.CREATE, actions)
+    assert report.findings == ()
+    assert "removed from state only" in assessment.why[-1]
+
+
+def test_a_deposed_object_has_no_dependents() -> None:
+    # create_before_destroy's leftover: what depends on the address depends on the new object
+    vpc = resource_change("aws_vpc.main", actions=("delete",), before={}, deposed="0a1b")
+    subnets = [
+        resource_change(f"aws_subnet.s{index}", actions=("create",), after={}) for index in range(6)
+    ]
+    configuration = {
+        "root_module": {
+            "resources": [
+                {"address": "aws_vpc.main", "mode": "managed", "type": "aws_vpc", "name": "main"},
+                *(
+                    {
+                        "address": f"aws_subnet.s{index}",
+                        "mode": "managed",
+                        "type": "aws_subnet",
+                        "name": f"s{index}",
+                        "expressions": {
+                            "vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}
+                        },
+                    }
+                    for index in range(6)
+                ),
+            ]
+        }
+    }
+    plan = parse(plan_text(vpc, *subnets, configuration=configuration))
+    assert len(plan.graph.dependents["aws_vpc.main"]) == 6
+    report = analyze(plan, Settings(environment="staging"))
+    (deposed,) = (assessment for assessment in report.assessments if assessment.change.deposed)
+    assert (deposed.blast.total, deposed.findings) == (0, ())
 
 
 def test_lookup_tells_noop_ignored_and_missing() -> None:
@@ -153,9 +206,9 @@ def _renders(report: Report) -> list[str]:
 def _shuffled_configuration(node: object, shuffler: Random) -> object:
     """Same configuration, resources and module calls in another order."""
     if isinstance(node, list):
-        items = [_shuffled_configuration(item, shuffler) for item in node]
-        shuffler.shuffle(items)
-        return items
+        children = [_shuffled_configuration(child, shuffler) for child in node]
+        shuffler.shuffle(children)
+        return children
     if isinstance(node, dict):
         keys = list(node)
         shuffler.shuffle(keys)
@@ -366,9 +419,9 @@ def test_configured_production_names_turn_on_production_checks(
         "aws_instance.logs", actions=("delete",), before={"tags": {"Stage": "live"}}
     )
     findings = analyze(parse(plan_text(raw)), settings).findings
-    assert [item.severity for item in findings if item.rule == "destroy-production-resource"] == (
-        severities
-    )
+    assert [
+        finding.severity for finding in findings if finding.rule == "destroy-production-resource"
+    ] == (severities)
 
 
 def test_warnings_name_the_configured_tag_keys() -> None:
@@ -414,8 +467,8 @@ def _muted(resource: str, until: date | None = None, today: date | None = None) 
 def test_suppression_mutes_one_rule_on_matching_resources(resource: str) -> None:
     report = analyze(parse(_database()), _muted(resource))
     (assessment,) = report.assessments
-    assert [item.rule for item in report.findings] == ["destroy-production-resource"]
-    assert [item.rule for item in assessment.findings] == ["destroy-production-resource"]
+    assert [finding.rule for finding in report.findings] == ["destroy-production-resource"]
+    assert [finding.rule for finding in assessment.findings] == ["destroy-production-resource"]
     assert [(muted.finding.rule, muted.reason) for muted in report.suppressed] == [
         ("stateful-data-loss", "snapshot taken")
     ]
@@ -424,7 +477,7 @@ def test_suppression_mutes_one_rule_on_matching_resources(resource: str) -> None
 def test_suppression_leaves_other_resources_alone() -> None:
     report = analyze(parse(_database("aws_db_instance.other")), _muted("module.db.*"))
     assert report.suppressed == ()
-    assert {item.rule for item in report.findings} == {
+    assert {finding.rule for finding in report.findings} == {
         "destroy-production-resource",
         "stateful-data-loss",
     }
@@ -444,7 +497,7 @@ def test_suppression_holds_through_until(today: date | None, is_muted: bool) -> 
         "its findings count again"
     )
     assert (expiry in report.warnings) is not is_muted
-    assert ("stateful-data-loss" in {item.rule for item in report.findings}) is not is_muted
+    assert ("stateful-data-loss" in {finding.rule for finding in report.findings}) is not is_muted
 
 
 def test_a_resource_with_every_finding_suppressed_has_no_score() -> None:
@@ -497,7 +550,9 @@ def test_an_expired_entry_warns_once_and_only_if_it_matched() -> None:
         "suppression of stateful-data-loss on module.db.* expired on 2027-01-01: "
         "its findings count again"
     ]
-    assert len([item for item in report.findings if item.rule == "stateful-data-loss"]) == 2
+    assert (
+        len([finding for finding in report.findings if finding.rule == "stateful-data-loss"]) == 2
+    )
 
 
 def test_expiry_warnings_are_sorted_by_rule_then_resource() -> None:

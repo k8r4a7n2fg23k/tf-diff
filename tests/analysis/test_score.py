@@ -11,14 +11,14 @@ def _finding(severity: Severity, confidence: Confidence) -> Finding:
 def test_confidence_comes_from_the_top_severity_findings_only() -> None:
     # a pending secret (info, low) must not make a certain critical finding look doubtful
     found = (_finding(Severity.CRITICAL, Confidence.HIGH), _finding(Severity.INFO, Confidence.LOW))
-    result = score(found, Action.UPDATE, BlastRadius((), ()), is_production=False)
-    assert result is not None
-    assert (result.value, result.confidence) == (60, Confidence.HIGH)
+    scored = score(found, Action.UPDATE, BlastRadius((), ()), is_production=False)
+    assert scored is not None
+    assert (scored.value, scored.confidence) == (60, Confidence.HIGH)
 
 
 def test_dependent_points_stop_at_fifteen() -> None:
     blast = BlastRadius(tuple(f"aws_x.d{index}" for index in range(9)), ())
     found = (_finding(Severity.LOW, Confidence.HIGH),)
-    result = score(found, Action.UPDATE, blast, is_production=False)
-    assert result is not None
-    assert result.factors == ("+10 low finding (rule)", "+15 9 dependent resource(s)")
+    scored = score(found, Action.UPDATE, blast, is_production=False)
+    assert scored is not None
+    assert scored.factors == ("+10 low finding (rule)", "+15 9 dependent resource(s)")

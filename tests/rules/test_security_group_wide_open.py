@@ -46,7 +46,7 @@ def test_new_inline_ingress(ingress: dict[str, object], expected: Severity | Non
         "aws_security_group.bastion", before={"ingress": []}, after={"ingress": [ingress]}
     )
     found = list(security_group.evaluate(context(raw)))
-    assert [item.severity for item in found] == ([] if expected is None else [expected])
+    assert [finding.severity for finding in found] == ([] if expected is None else [expected])
 
 
 def test_already_open_rule_is_not_new() -> None:
@@ -94,8 +94,20 @@ def test_unknown_ports_on_world_rule_are_low_confidence() -> None:
             {"cidr_blocks": True},
             (Severity.HIGH, Confidence.LOW),
         ),
+        # whatever to_port becomes, the range starts at 22
+        (
+            {"type": "ingress", "from_port": 22, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"]},
+            {"to_port": True},
+            (Severity.CRITICAL, Confidence.LOW),
+        ),
+        # https over tcp is public by design; over an unknown protocol it may be udp
+        (
+            {"type": "ingress", "from_port": 443, "to_port": 443, "cidr_blocks": ["0.0.0.0/0"]},
+            {"protocol": True},
+            (Severity.HIGH, Confidence.LOW),
+        ),
     ],
-    ids=["unknown-protocol", "unknown-cidr"],
+    ids=["unknown-protocol", "unknown-cidr", "unknown-to-port", "unknown-protocol-on-https"],
 )
 def test_unknown_deciding_value_is_low_confidence(
     after: object, unknown: object, expected: tuple[Severity, Confidence]
@@ -124,7 +136,7 @@ def test_whole_ingress_list_unknown(
         after_unknown={"ingress": True},
     )
     found = security_group.evaluate(context(raw, configuration=configuration(raw, *configured)))
-    assert [(item.severity, item.confidence) for item in found] == expected
+    assert [(finding.severity, finding.confidence) for finding in found] == expected
 
 
 def test_rule_direction_unknown_is_low_confidence() -> None:
@@ -148,7 +160,7 @@ def test_doubtful_opening_does_not_hide_a_certain_one() -> None:
         after_unknown={"ingress": [{"protocol": True}, {}]},
     )
     found = security_group.evaluate(context(raw))
-    assert [(item.title, item.severity, item.confidence) for item in found] == [
+    assert [(finding.title, finding.severity, finding.confidence) for finding in found] == [
         ("Ingress opened to the internet", Severity.HIGH, Confidence.HIGH),
         ("Ingress may open to the internet", Severity.CRITICAL, Confidence.LOW),
     ]

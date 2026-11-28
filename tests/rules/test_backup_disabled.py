@@ -32,6 +32,12 @@ from tfdiff.rules.aws import rds
             True,
         ),
         (
+            "aws_docdb_cluster.main",
+            {"skip_final_snapshot": False},
+            {"skip_final_snapshot": True},
+            True,
+        ),
+        (
             "aws_dynamodb_table.orders",
             {"point_in_time_recovery": [{"enabled": True}]},
             {"point_in_time_recovery": [{"enabled": False}]},
@@ -56,6 +62,7 @@ from tfdiff.rules.aws import rds
         "retention-seven-to-one",
         "retention-one-to-zero",
         "final-snapshot",
+        "docdb-final-snapshot",
         "dynamodb-pitr",
         "other-type",
         "snapshot-already-skipped",
@@ -64,6 +71,6 @@ from tfdiff.rules.aws import rds
 )
 def test_backups_turned_off(address: str, before: object, after: object, fires: bool) -> None:
     raw = resource_change(address, before=before, after=after)
-    assert [item.rule for item in rds.backup(context(raw))] == (
+    assert [finding.rule for finding in rds.backup(context(raw))] == (
         ["backup-disabled"] if fires else []
     )

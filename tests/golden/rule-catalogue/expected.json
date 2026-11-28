@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.5.0",
-    "rules_version": "1"
+    "rules_version": "2"
   },
   "plan": {
     "format_version": "1.2",
@@ -23,8 +23,8 @@
       "forget": 1
     },
     "risk": {
-      "critical": 16,
-      "high": 21,
+      "critical": 17,
+      "high": 20,
       "medium": 2,
       "low": 7,
       "info": 1
@@ -391,6 +391,32 @@
         {
           "label": "ingress",
           "text": "-1 ports all from 0.0.0.0/0"
+        }
+      ]
+    },
+    {
+      "rule": "security-group-wide-open",
+      "severity": "critical",
+      "resource": "aws_security_group_rule.pending_port",
+      "title": "Ingress may open to the internet",
+      "reason": "1 ingress rule(s) newly open to 0.0.0.0/0",
+      "confidence": "low",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "CREATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "ingress",
+          "text": "tcp ports 22-? from 0.0.0.0/0"
         }
       ]
     },
@@ -941,7 +967,7 @@
       "severity": "high",
       "resource": "aws_s3_bucket_public_access_block.removed",
       "title": "S3 public access block removed",
-      "reason": "deleting the block lets bucket policies and ACLs make data public",
+      "reason": "deleting the block turns off 1 public access guard(s)",
       "confidence": "high",
       "evidence": [
         {
@@ -959,32 +985,10 @@
         {
           "label": "resource",
           "text": "aws_s3_bucket_public_access_block"
-        }
-      ]
-    },
-    {
-      "rule": "security-group-wide-open",
-      "severity": "high",
-      "resource": "aws_security_group_rule.pending_port",
-      "title": "Ingress may open to the internet",
-      "reason": "1 ingress rule(s) newly open to 0.0.0.0/0",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "CREATE"
         },
         {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "ingress",
-          "text": "tcp ports 22-? from 0.0.0.0/0"
+          "label": "block_public_acls",
+          "text": "true -> null"
         }
       ]
     },
@@ -3315,10 +3319,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 60,
         "confidence": "low",
         "factors": [
-          "+40 high finding (security-group-wide-open)"
+          "+60 critical finding (security-group-wide-open)"
         ]
       },
       "findings": [

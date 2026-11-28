@@ -4,7 +4,7 @@ Environment   not set (resource tags decide)
 Version       Terraform 1.16.0 (plan format 1.2)
 Resources     54 inspected, 54 changed, 0 ignored
 Changes       17 create, 24 update, 4 delete, 8 replace, 1 forget
-Risk          16 critical, 21 high, 2 medium, 7 low, 1 info
+Risk          17 critical, 20 high, 2 medium, 7 low, 1 info
 warning: resources are tagged for different environments (production, staging): untagged ones get none, set --environment
 ────────────────────────────────────────────────────────────────────────
 
@@ -206,6 +206,20 @@ CRITICAL aws_security_group_rule.everything
              environment: not set
              dependents: 0 direct, 0 indirect
              ingress: -1 ports all from 0.0.0.0/0
+
+CRITICAL aws_security_group_rule.pending_port
+  action        CREATE
+  why           new resource
+  blast radius  0 direct, 0 indirect
+  score         60/100, confidence low
+                +60 critical finding (security-group-wide-open)
+  CRITICAL security-group-wide-open  Ingress may open to the internet
+             1 ingress rule(s) newly open to 0.0.0.0/0
+             confidence low
+             action: CREATE
+             environment: not set
+             dependents: 0 direct, 0 indirect
+             ingress: tcp ports 22-? from 0.0.0.0/0
 
 CRITICAL aws_security_group_rule.pending_protocol
   action        CREATE
@@ -512,26 +526,13 @@ HIGH     aws_s3_bucket_public_access_block.removed
                 +40 high finding (s3-public-access-weakened)
                 +15 delete: the old object is destroyed
   HIGH     s3-public-access-weakened  S3 public access block removed
-             deleting the block lets bucket policies and ACLs make data public
+             deleting the block turns off 1 public access guard(s)
              confidence high
              action: DELETE
              environment: not set
              dependents: 0 direct, 0 indirect
              resource: aws_s3_bucket_public_access_block
-
-HIGH     aws_security_group_rule.pending_port
-  action        CREATE
-  why           new resource
-  blast radius  0 direct, 0 indirect
-  score         40/100, confidence low
-                +40 high finding (security-group-wide-open)
-  HIGH     security-group-wide-open  Ingress may open to the internet
-             1 ingress rule(s) newly open to 0.0.0.0/0
-             confidence low
-             action: CREATE
-             environment: not set
-             dependents: 0 direct, 0 indirect
-             ingress: tcp ports 22-? from 0.0.0.0/0
+             block_public_acls: true -> null
 
 MEDIUM   aws_vpc.main
   action        REPLACE (delete, create)

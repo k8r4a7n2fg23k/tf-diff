@@ -767,6 +767,45 @@
           "ruleIndex": 9,
           "level": "error",
           "message": {
+            "text": "aws_security_group_rule.pending_port: Ingress may open to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_security_group_rule.pending_port",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v1": "fc08d92fca7f75dcb1f1e431c3cad0554f4e4f32652b7a3b6a7dc9f1f0758381"
+          },
+          "properties": {
+            "severity": "critical",
+            "confidence": "low",
+            "evidence": [
+              "action: CREATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "ingress: tcp ports 22-? from 0.0.0.0/0"
+            ]
+          }
+        },
+        {
+          "ruleId": "security-group-wide-open",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
             "text": "aws_security_group_rule.pending_protocol: Ingress may open to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
           },
           "locations": [
@@ -1585,7 +1624,7 @@
           "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "aws_s3_bucket_public_access_block.removed: S3 public access block removed. deleting the block lets bucket policies and ACLs make data public"
+            "text": "aws_s3_bucket_public_access_block.removed: S3 public access block removed. deleting the block turns off 1 public access guard(s)"
           },
           "locations": [
             {
@@ -1606,7 +1645,7 @@
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v1": "04a073a6fe40f22feb1587889309eefa3493f9084c5ff95dbcdc3e80c28a244b"
+            "tfdiffFinding/v1": "b9e6fd857a0f43f5b8302107a407f3bcdc5c3345190c5af67665bb4d5da5cf89"
           },
           "properties": {
             "severity": "high",
@@ -1615,46 +1654,8 @@
               "action: DELETE",
               "environment: not set",
               "dependents: 0 direct, 0 indirect",
-              "resource: aws_s3_bucket_public_access_block"
-            ]
-          }
-        },
-        {
-          "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
-          "level": "error",
-          "message": {
-            "text": "aws_security_group_rule.pending_port: Ingress may open to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_security_group_rule.pending_port",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v1": "fc08d92fca7f75dcb1f1e431c3cad0554f4e4f32652b7a3b6a7dc9f1f0758381"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "low",
-            "evidence": [
-              "action: CREATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "ingress: tcp ports 22-? from 0.0.0.0/0"
+              "resource: aws_s3_bucket_public_access_block",
+              "block_public_acls: true -> null"
             ]
           }
         },

@@ -48,7 +48,7 @@ def test_capacity_drop_against_default_threshold(
     before: object, after: object, fires: bool
 ) -> None:
     found = list(reduce(context(_service(before, after))))
-    assert [(item.rule, item.severity) for item in found] == (
+    assert [(finding.rule, finding.severity) for finding in found] == (
         [(REDUCE, Severity.HIGH)] if fires else []
     )
 
@@ -68,8 +68,8 @@ def test_drop_exactly_at_threshold_fires(before: int, after: int, threshold: int
 def test_unknown_capacity_is_low_confidence(before: int, expected: list[Confidence]) -> None:
     # nothing to lose from zero, whatever it becomes
     found = list(reduce(context(_service(before, None, unknown=True))))
-    assert [item.confidence for item in found] == expected
-    assert all("desired_count is unknown" in item.reason for item in found)
+    assert [finding.confidence for finding in found] == expected
+    assert all("desired_count is unknown" in finding.reason for finding in found)
 
 
 def test_capacity_too_large_for_a_float_is_skipped() -> None:

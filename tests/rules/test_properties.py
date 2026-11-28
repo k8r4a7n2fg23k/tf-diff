@@ -99,7 +99,7 @@ UNORDERED = st.fixed_dictionaries(
 
 def _shuffled(node: object, shuffler: Random) -> object:
     if isinstance(node, list):
-        return shuffler.sample([_shuffled(item, shuffler) for item in node], len(node))
+        return shuffler.sample([_shuffled(child, shuffler) for child in node], len(node))
     if isinstance(node, dict):
         return {key: _shuffled(value, shuffler) for key, value in node.items()}
     return node

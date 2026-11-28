@@ -12,7 +12,9 @@ PUBLIC_TYPES = frozenset({"aws_db_instance", "aws_rds_cluster_instance"})
 RETENTION_TYPES = frozenset(
     {"aws_db_instance", "aws_docdb_cluster", "aws_neptune_cluster", "aws_rds_cluster"}
 )
-SNAPSHOT_TYPES = frozenset({"aws_db_instance", "aws_rds_cluster"})
+SNAPSHOT_TYPES = frozenset(
+    {"aws_db_instance", "aws_docdb_cluster", "aws_neptune_cluster", "aws_rds_cluster"}
+)
 PUBLICLY_ACCESSIBLE: Path = ("publicly_accessible",)
 RETENTION: Path = ("backup_retention_period",)
 SKIP_SNAPSHOT: Path = ("skip_final_snapshot",)

@@ -8,8 +8,8 @@
 
 | Severity | Findings |
 |---|---|
-| critical | 16 |
-| high | 21 |
+| critical | 17 |
+| high | 20 |
 | medium | 2 |
 | low | 7 |
 | info | 1 |
@@ -32,6 +32,7 @@
 | **CRITICAL** | `aws_security_group.pending_cidr` | Ingress may open to the internet (`security-group-wide-open`) | low |
 | **CRITICAL** | `aws_security_group.web` | Ingress opened to the internet (`security-group-wide-open`) | high |
 | **CRITICAL** | `aws_security_group_rule.everything` | Ingress opened to the internet (`security-group-wide-open`) | high |
+| **CRITICAL** | `aws_security_group_rule.pending_port` | Ingress may open to the internet (`security-group-wide-open`) | low |
 | **CRITICAL** | `aws_security_group_rule.pending_protocol` | Ingress may open to the internet (`security-group-wide-open`) | low |
 | **CRITICAL** | `aws_vpc_security_group_ingress_rule.postgres` | Ingress opened to the internet (`security-group-wide-open`) | high |
 | **HIGH** | `aws_autoscaling_group.mixed_capacity` | Capacity may drop (`reduce-capacity`) | low |
@@ -54,7 +55,6 @@
 | **HIGH** | `aws_s3_account_public_access_block.pending` | S3 public access block may weaken (`s3-public-access-weakened`) | low |
 | **HIGH** | `aws_s3_bucket_public_access_block.flag_off` | S3 public access block weakened (`s3-public-access-weakened`) | high |
 | **HIGH** | `aws_s3_bucket_public_access_block.removed` | S3 public access block removed (`s3-public-access-weakened`) | high |
-| **HIGH** | `aws_security_group_rule.pending_port` | Ingress may open to the internet (`security-group-wide-open`) | low |
 | **MEDIUM** | `aws_db_instance.engine_swap` | Resource replaced (`replace-resource`) | high |
 | **MEDIUM** | `aws_vpc.main` | Wide blast radius (`wide-blast-radius`) | high |
 | **LOW** | `aws_dynamodb_table.tainted` | Resource replaced (`replace-resource`) | high |
@@ -486,11 +486,12 @@
 
 - score factors: +40 high finding (s3-public-access-weakened); +15 delete: the old object is destroyed
 
-**S3 public access block removed** (`s3-public-access-weakened`): deleting the block lets bucket policies and ACLs make data public
+**S3 public access block removed** (`s3-public-access-weakened`): deleting the block turns off 1 public access guard(s)
 - action: DELETE
 - environment: not set
 - dependents: 0 direct, 0 indirect
 - resource: aws\_s3\_bucket\_public\_access\_block
+- block\_public\_acls: true -&gt; null
 
 </details>
 
@@ -555,10 +556,10 @@
 
 </details>
 
-<details><summary><code>aws_security_group_rule.pending_port</code>: create, score 40/100</summary>
+<details><summary><code>aws_security_group_rule.pending_port</code>: create, score 60/100</summary>
 
 - why: new resource
-- score factors: +40 high finding (security-group-wide-open)
+- score factors: +60 critical finding (security-group-wide-open)
 
 **Ingress may open to the internet** (`security-group-wide-open`): 1 ingress rule(s) newly open to 0.0.0.0/0
 - action: CREATE

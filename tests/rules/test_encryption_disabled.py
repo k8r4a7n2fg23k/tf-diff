@@ -23,7 +23,7 @@ def test_encryption_turned_off(before: object, after: object, fires: bool) -> No
     )
     expected = [(Severity.CRITICAL, Confidence.HIGH)] if fires else []
     assert [
-        (item.severity, item.confidence) for item in encryption.evaluate(context(raw))
+        (finding.severity, finding.confidence) for finding in encryption.evaluate(context(raw))
     ] == expected
 
 
@@ -60,5 +60,14 @@ def test_other_enabled_flags_are_not_encryption() -> None:
         "aws_dynamodb_table.orders",
         before={"ttl": [{"enabled": True}]},
         after={"ttl": [{"enabled": False}]},
+    )
+    assert list(encryption.evaluate(context(raw))) == []
+
+
+def test_a_tag_named_like_the_switch_is_not_the_switch() -> None:
+    raw = resource_change(
+        "aws_ebs_volume.data",
+        before={"encrypted": True, "tags": {"encrypted": "true"}},
+        after={"encrypted": True, "tags": {"encrypted": "false"}},
     )
     assert list(encryption.evaluate(context(raw))) == []

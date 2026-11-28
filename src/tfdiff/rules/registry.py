@@ -3,7 +3,7 @@ from tfdiff.rules.generic import blast, capacity, destroy, encryption, replace, 
 from tfdiff.rules.rule import Rule
 
 # bump with any change to a rule's logic or severity
-RULES_VERSION = "1"
+RULES_VERSION = "2"
 
 RULES: tuple[Rule, ...] = (
     rds.BACKUP_RULE,

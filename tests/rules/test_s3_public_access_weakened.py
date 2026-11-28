@@ -23,7 +23,7 @@ LOCKED = {"block_public_acls": True, "block_public_policy": True}
 )
 def test_public_access_guard(actions: tuple[str, ...], after: object, titles: list[str]) -> None:
     raw = resource_change(ADDRESS, actions=actions, before=LOCKED, after=after)
-    assert [item.title for item in s3.evaluate(context(raw))] == titles
+    assert [finding.title for finding in s3.evaluate(context(raw))] == titles
 
 
 def test_creating_an_open_block_is_silent() -> None:
@@ -46,3 +46,20 @@ def test_deposed_block_cleanup_is_silent() -> None:
     # create_before_destroy: the new block is already in place when the old one goes
     raw = resource_change(ADDRESS, actions=("delete",), before=LOCKED, deposed="0a1b")
     assert list(s3.evaluate(context(raw))) == []
+
+
+def test_deleting_a_block_with_every_guard_off_is_silent() -> None:
+    open_block = {"block_public_acls": False, "block_public_policy": False}
+    raw = resource_change(ADDRESS, actions=("delete",), before=open_block)
+    assert list(s3.evaluate(context(raw))) == []
+
+
+def test_a_deleted_block_names_the_guards_it_held() -> None:
+    raw = resource_change(
+        ADDRESS, actions=("delete",), before={**LOCKED, "ignore_public_acls": False}
+    )
+    (found,) = s3.evaluate(context(raw))
+    assert [(line.label, line.text) for line in found.evidence[-2:]] == [
+        ("block_public_acls", "true -> null"),
+        ("block_public_policy", "true -> null"),
+    ]

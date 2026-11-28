@@ -1,6 +1,6 @@
 # Rules
 
-Rules version 1 (`tf-diff version`). Any change to a rule's logic or severity bumps it.
+Rules version 2 (`tf-diff version`). Any change to a rule's logic or severity bumps it.
 
 Each finding has the action, environment, direct/indirect dependents, rule-specific evidence and
 a confidence. Confidence is `low` when the deciding value is unknown until apply *and* the config
@@ -32,15 +32,18 @@ wins):
 
 ## Generic
 
+Rules don't read keys inside `tags`, `tags_all`, `labels` and `variables` as settings: a tag called
+`encrypted` is just a tag.
+
 | Id | Severity | Fires when |
 |---|---|---|
-| `destroy-production-resource` | critical | A managed resource is deleted in production. Deposed-object cleanup (create_before_destroy) does not count. |
+| `destroy-production-resource` | critical | A managed resource (not a data source) is deleted in production. Deposed-object cleanup (create_before_destroy) does not count. |
 | `replace-resource` | medium in production, low elsewhere | A resource is replaced. Evidence: forcing attributes, and whether the old object goes before or after the new one exists. |
 | `reduce-capacity` | high | A capacity attribute (`desired_count`, `desired_capacity`, `min_size`, `replicas`, `node_count`, ...) drops by `threshold` percent or more. Default 30. Unknown after apply: low confidence. |
 | `remove-redundancy` | high | A zone or subnet list (`availability_zones`, `subnet_ids`, `subnets`, `vpc_zone_identifier`, `zones`) goes from 2+ entries to 1 or none, or `multi_az` turns off. An update or replace only: deleting the resource is not lost redundancy. Unknown or newly redacted list, or unknown `multi_az`: low confidence. |
 | `encryption-disabled` | critical | An encryption flag goes from true to false: `encrypted`, `storage_encrypted`, `kms_encrypted`, `encryption_enabled`, `enable_encryption`, `at_rest_encryption_enabled`, `transit_encryption_enabled`, or `enabled` inside `server_side_encryption`, `encrypt_at_rest` or `node_to_node_encryption`. Unknown after apply: low confidence. |
-| `wide-blast-radius` | medium | A deleted or replaced resource has `threshold` or more dependents, direct and indirect. Default 5. |
-| `sensitive-value-changed` | info | A sensitive attribute the configuration sets changes. Only the path is reported, never the value. Unknown after apply: low confidence. |
+| `wide-blast-radius` | medium | A deleted or replaced resource has `threshold` or more dependents, direct and indirect. Default 5. Deposed objects have no dependents. |
+| `sensitive-value-changed` | info | A sensitive attribute the configuration sets changes; `"10"` -> `10` is no change. Only the path is reported, never the value. Unknown after apply: low confidence. |
 
 ## AWS
 
@@ -48,9 +51,9 @@ wins):
 |---|---|---|---|
 | `stateful-data-loss` | critical in production, high elsewhere; high / medium when a guard keeps the data | `aws_db_instance`, `aws_rds_cluster`, `aws_ebs_volume`, `aws_efs_file_system`, `aws_dynamodb_table`, `aws_s3_bucket`, `aws_elasticache_cluster`, `aws_elasticache_replication_group`, `aws_elasticache_serverless_cache`, `aws_docdb_cluster`, `aws_neptune_cluster`, `aws_redshift_cluster`, `aws_opensearch_domain`, `aws_kinesis_stream` | A data store is deleted or replaced, in any environment. Read replicas (`replicate_source_db`, `replication_source_identifier`) and memcached keep no data of their own and are skipped; Redis and Valkey are not. One step lower when the old state shows a guard: `skip_final_snapshot = false` (RDS, DocumentDB, Neptune, Redshift: a final snapshot with `final_snapshot_identifier`, a failed delete without it), `final_snapshot_identifier` (ElastiCache), `deletion_protection` (RDS, DocumentDB, Neptune), `deletion_protection_enabled` (DynamoDB), `force_destroy = false` (S3, refused while the bucket holds objects). Cleanup of a deposed object does not count. |
 | `public-database` | critical | `aws_db_instance`, `aws_rds_cluster_instance` | `publicly_accessible` becomes true (update or create). Unknown: low confidence. |
-| `backup-disabled` | high | `aws_db_instance`, `aws_rds_cluster`, `aws_docdb_cluster`, `aws_neptune_cluster`, `aws_dynamodb_table` | `backup_retention_period` drops to 0, `skip_final_snapshot` turns on, or DynamoDB point-in-time recovery turns off. Unknown after apply: low confidence. |
-| `security-group-wide-open` | critical on all traffic or admin/database ports (22, 3389, 3306, 5432, 6379, ...), high otherwise | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | An ingress rule newly open to `0.0.0.0/0` or `::/0`. Single ports 80 and 443 and ICMP are not reported. Unknown ports, protocol, source, rule direction or whole `ingress` list: low confidence. |
-| `s3-public-access-weakened` | high | `aws_s3_bucket_public_access_block`, `aws_s3_account_public_access_block` | A public access guard turns off, or the block is deleted (not deposed-object cleanup). Unknown guard: low confidence. |
+| `backup-disabled` | high | `aws_db_instance`, `aws_rds_cluster`, `aws_docdb_cluster`, `aws_neptune_cluster`, `aws_dynamodb_table` | `backup_retention_period` drops to 0, `skip_final_snapshot` turns on (RDS, DocumentDB, Neptune), or DynamoDB point-in-time recovery turns off. Unknown after apply: low confidence. |
+| `security-group-wide-open` | critical on all traffic or admin/database ports (22, 3389, 3306, 5432, 6379, ...), high otherwise | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | An ingress rule newly open to `0.0.0.0/0` or `::/0`. Single ports 80 and 443 over a known protocol, and ICMP, are not reported. Unknown ports, protocol, source, rule direction or whole `ingress` list: low confidence, still critical if a known bound is an admin port. |
+| `s3-public-access-weakened` | high | `aws_s3_bucket_public_access_block`, `aws_s3_account_public_access_block` | A public access guard turns off, or the block is deleted while a guard is on (not deposed-object cleanup). Unknown guard: low confidence. |
 
 ## Risk score
 

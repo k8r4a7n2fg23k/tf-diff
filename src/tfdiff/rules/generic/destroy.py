@@ -10,7 +10,7 @@ ID = "destroy-production-resource"
 def evaluate(context: Context) -> Iterator[Finding]:
     change = context.change
     # a deposed delete is the tail of create_before_destroy: expected cleanup, not a loss
-    if change.action is not Action.DELETE or change.deposed:
+    if change.action is not Action.DELETE or change.deposed or change.resource.mode != "managed":
         return
     if not context.is_production:
         return

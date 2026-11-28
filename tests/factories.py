@@ -100,7 +100,7 @@ def configuration(raw: Raw, *attributes: str) -> Raw:
 
 def evidence(found: Finding) -> dict[str, str]:
     """Evidence of a finding by label."""
-    return {item.label: item.text for item in found.evidence}
+    return {line.label: line.text for line in found.evidence}
 
 
 def one(raw: Raw, configuration: Raw | None = None) -> Change:
