@@ -130,3 +130,14 @@ def show_path(path: Path) -> str:
         else:
             parts.append(f"[{json.dumps(part, ensure_ascii=False)}]")
     return "".join(parts)
+
+
+def same(before: Scalar, after: Scalar) -> bool:
+    """Equal up to provider type noise: "10" == 10, "true" == true, but 1 != true."""
+    if type(before) is type(after):
+        return before == after
+    if isinstance(before, bool) or isinstance(after, bool):
+        old, new = flag(Known(before)), flag(Known(after))
+        return old is not None and old == new
+    old_number, new_number = number(Known(before)), number(Known(after))
+    return old_number is not None and old_number == new_number

@@ -175,7 +175,20 @@ def _through_locals(resolver: "_Resolver") -> list[str]:
         for path, call in resolver.calls.items()
         if _reads_local(call)
     ]
-    return sorted([*users, *calls])
+    # a parent reads a child module only through its outputs
+    outputs = [
+        f"{_prefix(path)}output.{name}"
+        for path, module in resolver.modules.items()
+        if path and module.get("outputs")
+        for name, output in sorted(_object(module["outputs"], f"{_prefix(path)}outputs").items())
+        if any(
+            ref.startswith("local.")
+            for ref in _references(
+                _object(output, f"{_prefix(path)}outputs.{name}").get("expression")
+            )
+        )
+    ]
+    return sorted([*users, *calls, *outputs])
 
 
 def _reads_local(node: Node) -> bool:
@@ -274,8 +287,8 @@ class _Resolver:
         for resource in _objects(node.get("resources"), where):
             kind = _text(resource, "type", where)
             name = _text(resource, "name", where)
-            data = "data." if _text(resource, "mode", where) == "data" else ""
-            found[f"{_prefix(module)}{data}{kind}.{name}"] = resource
+            prefix = "data." if _text(resource, "mode", where) == "data" else ""
+            found[f"{_prefix(module)}{prefix}{kind}.{name}"] = resource
         return found
 
     def links(self) -> Iterator[_Link]:
@@ -290,7 +303,7 @@ class _Resolver:
                 for refs in _expressions(resource.get("count_expression")):
                     yield from self._expression(module, address, refs, narrow=False)
                 yield from self._expression(
-                    module, address, self._depends_on(resource), narrow=False
+                    module, address, self._depends_on(resource, address), narrow=False
                 )
 
     def _for_each(
@@ -345,13 +358,13 @@ class _Resolver:
             return None
         return direct[1], direct[2]
 
-    def _depends_on(self, node: Node) -> list[str]:
+    def _depends_on(self, node: Node, where: str) -> list[str]:
         found = node.get("depends_on")
         if found is None:
             return []
         refs = [ref for ref in found if isinstance(ref, str)] if isinstance(found, list) else []
         if not isinstance(found, list) or len(refs) != len(found):
-            raise InputError("configuration depends_on: expected a list of strings")
+            raise InputError(f"configuration {where}: depends_on: expected a list of strings")
         return refs
 
     def _inherited(self, module: Module) -> frozenset[str]:
@@ -362,7 +375,7 @@ class _Resolver:
             refs = [
                 *_references(call.get("count_expression")),
                 *_references(call.get("for_each_expression")),
-                *self._depends_on(call),
+                *self._depends_on(call, _prefix(module[:depth]).removesuffix(".")),
             ]
             found.update(*(self._resolve(module[: depth - 1], ref) for ref in refs))
         return frozenset(found)
@@ -409,7 +422,7 @@ class _Resolver:
             return self._subtree(child)
         where = f"{_prefix(child)}outputs.{output}"
         expression = _object(node, where)
-        refs = [*_references(expression.get("expression")), *self._depends_on(expression)]
+        refs = [*_references(expression.get("expression")), *self._depends_on(expression, where)]
         return frozenset().union(*(self._resolve(child, ref) for ref in _specific(refs)))
 
     def _variable(self, module: Module, name: str) -> frozenset[str]:

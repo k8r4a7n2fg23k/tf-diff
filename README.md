@@ -14,6 +14,7 @@ Version       Terraform 1.16.0 (plan format 1.2)
 Resources     12 inspected, 10 changed, 0 ignored
 Changes       1 create, 7 update, 1 delete, 1 replace
 Risk          5 critical, 2 high, 1 medium, 0 low, 1 info
+warning: 1 resource(s), module call(s) or output(s) read locals (aws_cloudwatch_log_group.app): ...
 ────────────────────────────────────────────────────────────────────────
 
 CRITICAL aws_s3_bucket.audit_logs

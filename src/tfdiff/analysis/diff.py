@@ -5,14 +5,12 @@ from tfdiff.model.values import (
     Known,
     Null,
     Path,
-    Scalar,
     Sensitive,
     Unknown,
     Value,
-    flag,
     is_blank,
-    number,
     path_key,
+    same,
 )
 
 DIFFED = frozenset({Action.UPDATE, Action.REPLACE})
@@ -52,17 +50,6 @@ def classify(before: Value, after: Value) -> Kind | None:
         case Known(value=old), Null():
             return None if is_blank(old) else Kind.REMOVED
     return None
-
-
-def same(before: Scalar, after: Scalar) -> bool:
-    """Equal up to provider type noise: "10" == 10, "true" == true, but 1 != true."""
-    if type(before) is type(after):
-        return before == after
-    if isinstance(before, bool) or isinstance(after, bool):
-        old, new = flag(Known(before)), flag(Known(after))
-        return old is not None and old == new
-    old_number, new_number = number(Known(before)), number(Known(after))
-    return old_number is not None and old_number == new_number
 
 
 def _is_forcing(path: Path, replace_paths: tuple[Path, ...]) -> bool:

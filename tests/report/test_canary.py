@@ -32,7 +32,15 @@ def _planted() -> str:
         before={"output": {"db_password": "CANARY-e", "api_key": "CANARY-f"}},
         after={"output": {"db_password": "CANARY-g", "api_key": "CANARY-h"}},
     )
-    return plan_text(marked, unmarked)
+    # plain names, so only the masks protect them; marked on one side, the other side goes too
+    masked = resource_change(
+        "aws_instance.web",
+        before={"user_data": "CANARY-i", "conf": {"init": ["CANARY-j"]}, "label": "CANARY-k"},
+        after={"user_data": "CANARY-l", "conf": {"init": ["CANARY-m"]}, "label": "CANARY-n"},
+        before_sensitive={"conf": {"init": [True]}},
+        after_sensitive={"user_data": True, "label": True},
+    )
+    return plan_text(marked, unmarked, masked)
 
 
 @pytest.mark.parametrize(
@@ -51,8 +59,8 @@ def test_no_output_contains_a_secret(text: str) -> None:
     report = analyze(plan, Settings(environment="production"))
     console = Console(record=True, width=120, color_system=None)
     terminal.render(console, report)
-    for item in report.assessments:
-        terminal.explain(console, item.change.address, item)
+    for assessment in report.assessments:
+        terminal.explain(console, assessment.change.address, assessment)
     outputs = [
         console.export_text(),
         document.render(report),
@@ -68,9 +76,18 @@ def test_no_output_contains_a_secret(text: str) -> None:
     "text",
     [
         '{"format_version": "1.2", "resource_changes": [{"address": "CANARY-x"',
-        '{"format_version": "1.2", "resource_changes": [{"address": ["CANARY-x"]}]}',
+        '{"format_version": "1.2", "planned_values": {}, "resource_changes": '
+        '[{"address": ["CANARY-x"]}]}',
+        plan_text(
+            resource_change(
+                "aws_instance.web",
+                before={"conf": "CANARY-y"},
+                after={"conf": "CANARY-z"},
+                after_sensitive={"conf": "true"},
+            )
+        ),
     ],
-    ids=["truncated", "mistyped"],
+    ids=["truncated", "mistyped", "mistyped-mask"],
 )
 def test_cli_errors_do_not_echo_secrets(text: str, tmp_path: Path) -> None:
     plan = tmp_path / "plan.json"

@@ -179,6 +179,44 @@ def test_newer_minor_format_warns() -> None:
             InputError,
             "must be an object",
         ),
+        (
+            json.loads(
+                plan_text(
+                    *[resource_change("aws_x.y", actions=("delete",), deposed="d1")] * 2,
+                )
+            ),
+            InputError,
+            r"aws_x.y \(deposed d1\): listed twice",
+        ),
+        (
+            json.loads(
+                plan_text(resource_change("aws_x.y", actions=("create",), after_unknown=True))
+            ),
+            InputError,
+            "aws_x.y: after_unknown covers an object with no known attributes",
+        ),
+        (
+            json.loads(
+                plan_text(
+                    resource_change("aws_x.y", after={}),
+                    configuration={
+                        "root_module": {
+                            "resources": [
+                                {
+                                    "address": "aws_x.y",
+                                    "mode": "managed",
+                                    "type": "aws_x",
+                                    "name": "y",
+                                    "depends_on": "aws_x.z",
+                                }
+                            ]
+                        }
+                    },
+                )
+            ),
+            InputError,
+            "configuration aws_x.y: depends_on: expected a list",
+        ),
     ],
     ids=[
         "no-format",
@@ -190,6 +228,9 @@ def test_newer_minor_format_warns() -> None:
         "action",
         "duplicate",
         "scalar",
+        "duplicate-deposed",
+        "unknown-object",
+        "depends-on",
     ],
 )
 def test_bad_input_is_rejected(document: JsonValue, error: type[Exception], message: str) -> None:
@@ -282,6 +323,39 @@ def test_mask_on_the_whole_object_covers_each_attribute(is_unknown: bool, after:
     )
     (change,) = parse(plan_text(raw)).changes
     assert change.after == after
+
+
+def test_a_value_turning_sensitive_is_redacted_on_both_sides() -> None:
+    # the old side keeps its shape, so a list still has a length to count
+    raw = resource_change(
+        "aws_x.y",
+        before={"conf": "CANARY-a", "zones": ["CANARY-b", "CANARY-c"]},
+        after={"conf": "CANARY-a", "zones": ["CANARY-b"]},
+        after_sensitive={"conf": True, "zones": True},
+    )
+    (change,) = parse(plan_text(raw)).changes
+    assert change.before == (
+        (("conf",), Sensitive(is_changed=False)),
+        (("zones", 0), Sensitive(is_changed=False)),
+        (("zones", 1), Sensitive(is_changed=True)),
+    )
+    assert change.after == (
+        (("conf",), Sensitive(is_changed=False)),
+        (("zones",), Sensitive(is_changed=True)),
+    )
+
+
+def test_a_redacted_value_still_to_be_computed_is_unknown() -> None:
+    raw = resource_change(
+        "aws_x.y",
+        before={"conf": {"key": "CANARY-a"}},
+        after={"conf": {}},
+        after_unknown={"conf": {"key": True}},
+        before_sensitive={"conf": True},
+        after_sensitive={"conf": True},
+    )
+    (change,) = parse(plan_text(raw)).changes
+    assert change.after == ((("conf",), Unknown()),)
 
 
 @pytest.mark.parametrize(
@@ -785,6 +859,14 @@ def test_pathological_nesting_is_input_error() -> None:
         parse("[" * 100_000 + "]" * 100_000)
 
 
+def test_deep_attribute_values_are_too_deep_not_cyclic() -> None:
+    value: JsonValue = 1
+    for _ in range(400):
+        value = [value]
+    with pytest.raises(InputError, match=r"change.after: nested too deep"):
+        parse(plan_text(resource_change("aws_x.y", after={"a": value})))
+
+
 def test_reading_locals_is_a_warning() -> None:
     configuration = {
         "root_module": {
@@ -796,7 +878,13 @@ def test_reading_locals_is_a_warning() -> None:
             "module_calls": {
                 "m": {
                     "expressions": {"v": {"references": ["local.v"]}},
-                    "module": {"resources": [_resource("aws_x.d", "local.d")]},
+                    "module": {
+                        "resources": [_resource("aws_x.d", "local.d")],
+                        "outputs": {
+                            "id": {"expression": {"references": ["local.id"]}},
+                            "arn": {"expression": {"references": ["aws_x.d.arn", "aws_x.d"]}},
+                        },
+                    },
                 }
             },
         }
@@ -804,7 +892,8 @@ def test_reading_locals_is_a_warning() -> None:
     changes = [resource_change(f"aws_x.{name}", actions=("create",), after={}) for name in "abc"]
     plan = parse(plan_text(*changes, configuration=configuration))
     assert plan.warnings == (
-        "4 resource(s) or module call(s) read locals (aws_x.a, aws_x.c, module.m and 1 more): the "
+        "5 resource(s), module call(s) or output(s) read locals (aws_x.a, aws_x.c, module.m and "
+        "2 more): the "
         "plan JSON does not say what a local refers to, so dependencies through them are missing "
         "and blast radius may be low",
     )

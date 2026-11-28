@@ -6,18 +6,22 @@ from tfdiff.rules.generic import sensitive
 
 
 @pytest.mark.parametrize(
-    ("after", "fires"), [("CANARY-new", True), ("CANARY-old", False)], ids=["rotated", "same"]
+    ("before", "after", "fires"),
+    [("CANARY-old", "CANARY-new", True), ("CANARY-old", "CANARY-old", False), (10, "10", False)],
+    ids=["rotated", "same", "type-noise"],
 )
-def test_sensitive_change_is_reported_without_value(after: str, fires: bool) -> None:
+def test_sensitive_change_is_reported_without_value(
+    before: object, after: object, fires: bool
+) -> None:
     raw = resource_change(
         "aws_db_instance.main",
-        before={"master": [{"pass": "CANARY-old"}]},
+        before={"master": [{"pass": before}]},
         after={"master": [{"pass": after}]},
         before_sensitive={"master": [{"pass": True}]},
         after_sensitive={"master": [{"pass": True}]},
     )
     found = list(sensitive.evaluate(context(raw)))
-    assert [(item.severity, item.evidence[-1].text) for item in found] == (
+    assert [(finding.severity, finding.evidence[-1].text) for finding in found] == (
         [(Severity.INFO, "master[0].pass")] if fires else []
     )
     assert "CANARY" not in repr(found)

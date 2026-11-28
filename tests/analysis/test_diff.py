@@ -3,9 +3,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from factories import one, resource_change
-from tfdiff.analysis.diff import classify, diff, same
+from tfdiff.analysis.diff import classify, diff
 from tfdiff.model.diff import Kind
-from tfdiff.model.values import Known, Null, Sensitive, Unknown, Value, show_path
+from tfdiff.model.values import Known, Null, Sensitive, Unknown, Value, same, show_path
 
 
 def _changes(
@@ -24,7 +24,7 @@ def _changes(
         before_sensitive=sensitive,
         after_sensitive=sensitive,
     )
-    return [(show_path(item.path), item.kind) for item in diff(one(raw))]
+    return [(show_path(attribute.path), attribute.kind) for attribute in diff(one(raw))]
 
 
 @pytest.mark.parametrize(
@@ -76,7 +76,7 @@ def test_unknown_subtree_is_diffed_per_known_leaf() -> None:
 
 
 def test_unknown_is_neither_changed_nor_unchanged() -> None:
-    (item,) = diff(
+    (attribute,) = diff(
         one(
             resource_change(
                 "aws_instance.web",
@@ -86,7 +86,11 @@ def test_unknown_is_neither_changed_nor_unchanged() -> None:
             )
         )
     )
-    assert (item.kind, item.before, item.after) == (Kind.UNKNOWN, Known("203.0.113.1"), Unknown())
+    assert (attribute.kind, attribute.before, attribute.after) == (
+        Kind.UNKNOWN,
+        Known("203.0.113.1"),
+        Unknown(),
+    )
 
 
 @pytest.mark.parametrize(
@@ -114,8 +118,11 @@ def test_secret_names_are_redacted_without_a_mask() -> None:
             after={"db_password": "CANARY-2"},
         )
     )
-    (item,) = diff(change)
-    assert (item.before, item.after) == (Sensitive(is_changed=True), Sensitive(is_changed=True))
+    (attribute,) = diff(change)
+    assert (attribute.before, attribute.after) == (
+        Sensitive(is_changed=True),
+        Sensitive(is_changed=True),
+    )
 
 
 def test_replace_paths_mark_forcing_leaves() -> None:
@@ -126,7 +133,7 @@ def test_replace_paths_mark_forcing_leaves() -> None:
         after={"root": [{"size": 16}], "name": "b"},
         replace_paths=[["root"]],
     )
-    assert [(show_path(item.path), item.is_forcing) for item in diff(one(raw))] == [
+    assert [(show_path(attribute.path), attribute.is_forcing) for attribute in diff(one(raw))] == [
         ("name", False),
         ("root[0].size", True),
     ]
@@ -182,7 +189,7 @@ def test_every_change_is_a_real_difference(
         after_sensitive=sensitive,
     )
     change = one(raw)
-    found = {item.path: item for item in diff(change)}
+    found = {attribute.path: attribute for attribute in diff(change)}
     old_side, new_side = dict(change.before), dict(change.after)
     # oracle from the parsed sides: a known leaf on both sides is reported exactly when it
     # differs, with its own two values (not swapped, not a neighbour's)

@@ -4,7 +4,7 @@
 **Environment:** production · **Resources:** 12 inspected, 10 changed, 0 ignored
 **Changes:** 1 create, 7 update, 1 delete, 1 replace
 
-> warning: 1 resource(s) or module call(s) read locals (aws\_cloudwatch\_log\_group.app): the plan JSON does not say what a local refers to, so dependencies through them are missing and blast radius may be low
+> warning: 1 resource(s), module call(s) or output(s) read locals (aws\_cloudwatch\_log\_group.app): the plan JSON does not say what a local refers to, so dependencies through them are missing and blast radius may be low
 
 | Severity | Findings |
 |---|---|

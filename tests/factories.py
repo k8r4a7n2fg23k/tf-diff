@@ -1,7 +1,6 @@
 """Builders for synthetic plans. They go through the real parser, so tests see what users see."""
 
 import json
-import re
 from pathlib import Path
 from typing import TypeAlias
 
@@ -12,6 +11,7 @@ from tfdiff.model.plan import Change
 from tfdiff.model.settings import Settings
 from tfdiff.rules.rule import Context
 from tfdiff.terraform.parser import parse
+from tfdiff.terraform.references import config_address
 
 ROOT = Path(__file__).parent
 GOLDEN = ROOT / "golden"
@@ -61,7 +61,7 @@ def resource_change(  # noqa: PLR0913  - mirrors the fields of a resource change
 
 def _type_and_name(address: str) -> tuple[str, str]:
     """`module.a["x"].aws_y.z[0]` -> ("aws_y", "z")."""
-    kind, name = re.sub(r"\[[^\]]*\]", "", address).split(".")[-2:]
+    kind, name = config_address(address).split(".")[-2:]
     return kind, name
 
 
@@ -86,10 +86,10 @@ def plan_text(*changes: Raw, configuration: object = None, **extra: object) -> s
 
 def configuration(raw: Raw, *attributes: str) -> Raw:
     """Root-module configuration that sets exactly `attributes` on the resource in `raw`."""
-    data = "data." if raw["mode"] == "data" else ""
+    prefix = "data." if raw["mode"] == "data" else ""
     kind, name = _type_and_name(str(raw["address"]))
     resource: Raw = {
-        "address": f"{data}{kind}.{name}",
+        "address": f"{prefix}{kind}.{name}",
         "mode": raw["mode"],
         "type": kind,
         "name": name,

@@ -29,6 +29,8 @@ def why(change: Change, attributes: tuple[AttributeChange, ...]) -> tuple[str, .
     if change.reason:
         lines.append(REASONS.get(change.reason, change.reason))
     match change.action:
+        case Action.CREATE if "forget" in change.actions:
+            lines.append("replaced; the old object is removed from state only and left in place")
         case Action.CREATE:
             lines.append("new resource")
         case Action.REPLACE:

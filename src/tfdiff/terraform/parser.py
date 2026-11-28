@@ -23,6 +23,7 @@ from tfdiff.model.values import (
     Value,
     is_blank,
     path_key,
+    same,
     show_path,
 )
 from tfdiff.terraform.references import MAX_NESTING, Configuration, config_address, read
@@ -61,11 +62,18 @@ ACTIONS: dict[tuple[str, ...], Action] = {
     ("delete", "create"): Action.REPLACE,
     ("create", "delete"): Action.REPLACE,
     ("forget",): Action.FORGET,
+    # `lifecycle { destroy = false }` on a replace: the old object leaves the state, not the cloud
+    ("forget", "create"): Action.CREATE,
+    ("create", "forget"): Action.CREATE,
 }
 # addresses a warning names before it says how many more
 EXAMPLES = 3
 # what a quiet change still has to say: the environment the plan is in
 TAG_KEYS = ("tags", "tags_all")
+RECURSION = frozenset({"recursion_loop", "recursion_depth_exceeded"})
+# a mask value no plan carries (masks are true, false, objects and lists): covered by the other
+# side's mask only
+SHADOW = "shadow"
 
 
 class _Tolerant(BaseModel):
@@ -154,7 +162,7 @@ def _parse(text: str) -> Plan:
         configuration = read(raw.configuration, nodes)
         if users := configuration.through_locals:
             warnings.append(
-                f"{len(users)} resource(s) or module call(s) read locals "
+                f"{len(users)} resource(s), module call(s) or output(s) read locals "
                 f"({shortlist(users, EXAMPLES)}): the plan JSON "
                 "does not say what a local refers to, so dependencies through them are missing "
                 "and blast radius may be low"
@@ -234,7 +242,9 @@ def _validate(document: dict[str, object]) -> RawPlan:
     except ValidationError as error:
         # include_input=False: the offending value may be a secret; so may keys deeper in loc
         problems = dict.fromkeys(
-            f"{_location(issue['loc'])}: {issue['msg']}"
+            # older pydantic-core calls deep nesting a cyclic reference; JSON has no cycles
+            f"{_location(issue['loc'])}: "
+            + ("nested too deep" if issue["type"] in RECURSION else issue["msg"])
             for issue in error.errors(include_input=False, include_url=False)
         )
         raise InputError("invalid plan JSON: " + "; ".join(list(problems)[:SHOWN_ERRORS])) from None
@@ -283,7 +293,7 @@ def _identity(change: Change) -> tuple[str, str]:
 def _check_unique(changes: tuple[Change, ...]) -> None:
     for previous, current in pairwise(changes):
         if _identity(previous) == _identity(current):
-            raise InputError(f"{current.address}: listed twice in resource_changes")
+            raise InputError(f"{current.label}: listed twice in resource_changes")
 
 
 def _change(raw: RawResourceChange, declared: dict[str, frozenset[str]]) -> Change:
@@ -297,6 +307,7 @@ def _change(raw: RawResourceChange, declared: dict[str, frozenset[str]]) -> Chan
         # only known tags are read from them
         before, after = _tags(raw.address, before), _tags(raw.address, after)
         unknown = None
+    masks = raw.change.before_sensitive, raw.change.after_sensitive
     return Change(
         resource=Resource(
             address=raw.address,
@@ -306,8 +317,10 @@ def _change(raw: RawResourceChange, declared: dict[str, frozenset[str]]) -> Chan
         ),
         action=action,
         actions=actions,
-        before=_attributes(raw.address, before, None, raw.change.before_sensitive, after),
-        after=_attributes(raw.address, after, unknown, raw.change.after_sensitive, before),
+        before=_attributes(raw.address, before, None, _mask(raw.address, *masks), after),
+        after=_attributes(
+            raw.address, after, unknown, _mask(raw.address, *reversed(masks)), before
+        ),
         replace_paths=tuple(
             sorted((tuple(path) for path in raw.change.replace_paths or ()), key=path_key)
         ),
@@ -323,6 +336,27 @@ def _tags(address: str, value: JsonValue) -> JsonValue:
     return value and {key: value[key] for key in TAG_KEYS if key in value}
 
 
+# a variable that turns sensitive in this plan still holds its old value in clear in `before`:
+# redact it there too, leaf by leaf (SHADOW), so a list keeps its length
+def _mask(address: str, own: JsonValue, other: JsonValue) -> JsonValue:
+    for mask in (own, other):
+        if not isinstance(mask, bool | dict | list | None):
+            raise InputError(f"{address}: sensitive mask must be true, false, an object or a list")
+    if own is True:
+        return True
+    if other is True:
+        return SHADOW
+    if isinstance(own, dict) or isinstance(other, dict):
+        return {
+            key: _mask(address, _child(own, key), _child(other, key))
+            for key in {*_keys(own), *_keys(other)}
+        }
+    if isinstance(own, list) or isinstance(other, list):
+        size = max(len(_items(own)), len(_items(other)))
+        return [_mask(address, _child(own, index), _child(other, index)) for index in range(size)]
+    return None
+
+
 def _attributes(
     address: str,
     value: JsonValue,
@@ -334,6 +368,9 @@ def _attributes(
         raise InputError(f"{address}: before/after must be an object or null")
     # a mask of `true` on the whole object covers each top-level attribute
     keys = sorted({*_keys(value), *_keys(other)})
+    if unknown is True and not keys:
+        # no attribute known on either side: an empty object would read as all null
+        raise InputError(f"{address}: after_unknown covers an object with no known attributes")
     unknown = dict.fromkeys(keys, True) if unknown is True else unknown
     sensitive = dict.fromkeys(keys, True) if sensitive is True else sensitive
     leaves = dict(_flatten(address, value, unknown, sensitive, other, ()))
@@ -357,11 +394,9 @@ def _flatten(  # noqa: PLR0913, PLR0917  - the value and its three masks walk in
         yield path, Unknown()
         return
     if sensitive is True or _is_secret(path):
-        # only the comparison survives; the value itself stops here
-        yield (
-            path,
-            Sensitive(is_changed=value != other and not (is_blank(value) and is_blank(other))),
-        )
+        # only the comparison survives, the value itself stops here; one still to be computed
+        # is pending, not changed
+        yield path, Unknown() if _has_unknown(unknown) else Sensitive(_differs(value, other))
         return
     keys: list[str | int]
     if isinstance(value, dict) or isinstance(unknown, dict):
@@ -373,17 +408,38 @@ def _flatten(  # noqa: PLR0913, PLR0917  - the value and its three masks walk in
             yield path, Null()
         return
     else:
-        yield path, Known(value)
+        yield path, Sensitive(_differs(value, other)) if sensitive == SHADOW else Known(value)
         return
     for key in keys:
         yield from _flatten(
             address,
             _child(value, key),
             _child(unknown, key),
-            _child(sensitive, key),
+            SHADOW if sensitive == SHADOW else _child(sensitive, key),
             _child(other, key),
             (*path, key),
         )
+
+
+def _has_unknown(unknown: JsonValue) -> bool:
+    if isinstance(unknown, dict):
+        return any(_has_unknown(child) for child in unknown.values())
+    if isinstance(unknown, list):
+        return any(_has_unknown(child) for child in unknown)
+    return unknown is True
+
+
+# up to provider type noise, as the diff judges known values: "10" -> 10 is no rotation
+def _differs(value: JsonValue, other: JsonValue) -> bool:
+    if isinstance(value, dict) or isinstance(other, dict):
+        keys = {*_keys(value), *_keys(other)}
+        return any(_differs(_child(value, key), _child(other, key)) for key in keys)
+    if isinstance(value, list) or isinstance(other, list):
+        size = max(len(_items(value)), len(_items(other)))
+        return any(_differs(_child(value, index), _child(other, index)) for index in range(size))
+    if value is None or other is None:
+        return not (is_blank(value) and is_blank(other))
+    return not same(value, other)
 
 
 def _is_secret(path: Path) -> bool:
