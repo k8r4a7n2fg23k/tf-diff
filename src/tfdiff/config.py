@@ -3,11 +3,21 @@
 Precedence: defaults < file < environment < flags.
 """
 
+import re
 from collections.abc import Mapping
 from datetime import date
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
+from typing_extensions import override
 
 from tfdiff.model.errors import SHOWN_ERRORS, ConfigError
 from tfdiff.model.findings import Confidence, Severity
@@ -16,14 +26,16 @@ from tfdiff.rules.registry import BY_ID
 
 FILENAME = ".tf-diff.yaml"
 ENV_ENVIRONMENT = "TF_DIFF_ENVIRONMENT"
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class RuleConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    enabled: bool = True
+    # strict: YAML reads `yes` as true, and lax pydantic would take true as threshold 1
+    enabled: StrictBool = True
     severity: Severity | None = None
-    threshold: int | None = Field(default=None, ge=0)
+    threshold: int | None = Field(default=None, ge=0, strict=True)
 
 
 class SuppressConfig(BaseModel):
@@ -37,10 +49,13 @@ class SuppressConfig(BaseModel):
     @field_validator("until", mode="before")
     @classmethod
     def _no_timestamp(cls, value: object) -> object:
-        # pydantic reads a number as unix time: `until: 0` would be 1970-01-01
-        if isinstance(value, int | float):
-            raise ValueError("a date like 2027-03-01, not a number")  # noqa: TRY004  - pydantic wants ValueError
-        return value
+        # pydantic reads a number, or a string of digits, as unix time: `until: 0` or `'0'`
+        # would be 1970-01-01
+        if value is None or isinstance(value, date):
+            return value
+        if isinstance(value, str) and ISO_DATE.fullmatch(value.strip()):
+            return value.strip()
+        raise ValueError("a date like 2027-03-01")
 
 
 class FileConfig(BaseModel):
@@ -61,10 +76,10 @@ class FileConfig(BaseModel):
         "rules", "ignore", "suppress", "environment_tags", "production_names", mode="before"
     )
     @classmethod
-    def _empty_section(cls, value: object, info: ValidationInfo) -> object:
+    def _empty_section(cls, value: object, context: ValidationInfo) -> object:
         # `rules:` with every entry commented out is null in YAML; an empty list of tags or
         # production names is an error, and null must not slip past it as "left out"
-        empty: dict[str, object] | list[str] = {} if info.field_name == "rules" else []
+        empty: dict[str, object] | list[str] = {} if context.field_name == "rules" else []
         return empty if value is None else value
 
 
@@ -157,15 +172,20 @@ def _parse(text: str | None, source: str) -> FileConfig:
     if text is None:
         return FileConfig()
     try:
-        document = yaml.safe_load(text)
+        # what yaml.safe_load does, with our loader
+        loader = _Loader(text)
+        try:
+            document = loader.get_single_data()
+        finally:
+            loader.dispose()
+    except _Rejected as error:
+        raise ConfigError(f"{source}: line {error.line}: {error.reason}") from None
     except yaml.YAMLError as error:
         mark = getattr(error, "problem_mark", None)
         where = f" at line {mark.line + 1}" if mark is not None else ""
         raise ConfigError(f"{source}: not valid YAML{where}") from None
-    except ValueError:
-        # the date constructor: `until: 2027-02-30` looks like a date and isn't one; its
-        # message differs between Python versions, so it stays out of ours
-        raise ConfigError(f"{source}: not valid YAML: a date that does not exist") from None
+    except RecursionError:
+        raise ConfigError(f"{source}: not valid YAML: nested too deep") from None
     if document is None:
         return FileConfig()
     if not isinstance(document, dict):
@@ -178,3 +198,46 @@ def _parse(text: str | None, source: str) -> FileConfig:
             for issue in error.errors(include_input=False, include_url=False)
         )
         raise ConfigError(f"{source}: " + "; ".join(list(problems)[:SHOWN_ERRORS])) from None
+
+
+class _Rejected(yaml.YAMLError):
+    def __init__(self, node: yaml.Node, reason: str) -> None:
+        super().__init__(reason)
+        self.line = node.start_mark.line + 1
+        self.reason = reason
+
+
+class _Loader(yaml.SafeLoader):
+    """safe_load, plus the mistakes it lets through or reports as a bare ValueError."""
+
+    @override
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[object, object]:
+        # safe_load keeps the last of two equal keys: a second `rules:` would drop the first
+        seen: set[str] = set()
+        for key, _ in node.value:
+            if isinstance(key, yaml.ScalarNode) and key.tag != "tag:yaml.org,2002:merge":
+                if key.value in seen:
+                    raise _Rejected(key, f"{key.value} repeats an earlier key")
+                seen.add(key.value)
+        return super().construct_mapping(node, deep=deep)
+
+    @override
+    def construct_yaml_timestamp(self, node: yaml.ScalarNode) -> date:
+        # `until: 2027-02-30` looks like a date and isn't one; the ValueError's text differs
+        # between Python versions, so it stays out of ours
+        try:
+            return super().construct_yaml_timestamp(node)
+        except ValueError:
+            raise _Rejected(node, "a date that does not exist") from None
+
+    @override
+    def construct_yaml_int(self, node: yaml.ScalarNode) -> int:
+        try:
+            return super().construct_yaml_int(node)
+        except ValueError:
+            # Python refuses to convert integer literals over 4300 digits
+            raise _Rejected(node, "number too long") from None
+
+
+_Loader.add_constructor("tag:yaml.org,2002:timestamp", _Loader.construct_yaml_timestamp)
+_Loader.add_constructor("tag:yaml.org,2002:int", _Loader.construct_yaml_int)
