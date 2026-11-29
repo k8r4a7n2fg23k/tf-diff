@@ -1,0 +1,123 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # weekly, for the "latest" job: a new release of a dependency fails here before a user hits it
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.6"
+
+jobs:
+  check:
+    # lint, types, import contracts, test checker, tests with coverage, licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.14"
+      - run: uv sync --locked
+      - run: make check
+
+  test:
+    # ruff and mypy target 3.10 whatever runs them; the interpreter and the OS change the tests:
+    # PowerShell writes plans as UTF-16, closed pipes report EINVAL on Windows
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.14", "3.15"]
+        exclude:
+          # runs in the check job
+          - os: ubuntu-latest
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run pytest -m "not terraform"
+
+  terraform:
+    # the real binaries on examples/production-simulation: terraform_data only, no network
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.14"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.1"
+          terraform_wrapper: false
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: "1.13.10"
+          tofu_wrapper: false
+      - run: uv sync --locked
+      # without both binaries the tests would skip and pass
+      - run: terraform version && tofu version
+      - run: uv run pytest -m terraform
+
+  lowest:
+    # the floors in pyproject.toml are a claim: hold them to the oldest versions they allow.
+    # 3.10 only, the oldest pydantic-core has no wheels for newer interpreters
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.10"
+      - run: uv sync --locked
+      # lowest-direct lowers our runtime dependencies only; pytest and the rest stay as locked
+      - run: uv pip compile pyproject.toml --resolution lowest-direct -o "$RUNNER_TEMP/lowest.txt"
+      - run: uv pip install -r "$RUNNER_TEMP/lowest.txt"
+      - run: uv pip list
+      - run: uv run --no-sync pytest -m "not terraform"
+
+  latest:
+    # newest releases inside the ranges in pyproject.toml, what a fresh install gets today
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.15"
+      - run: uv sync --upgrade
+      - run: uv pip list
+      - run: uv run --no-sync pytest -m "not terraform"
+
+  performance:
+    # runner timing is noisy: this catches a blow-up (a quadratic step, a leak), not drift;
+    # locally a 10k plan takes about 4.5 s and 220 MB (docs/performance.md)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.14"
+      - run: uv sync --locked
+      - run: uv run python scripts/bench.py check 10000 --budget 30 --max-mb 1024

@@ -1,5 +1,7 @@
 # tf-diff
 
+[![ci](https://github.com/k8r4a7n2fg23k/tf-diff/actions/workflows/ci.yml/badge.svg)](https://github.com/k8r4a7n2fg23k/tf-diff/actions/workflows/ci.yml)
+
 Reads `terraform show -json` (or `tofu show -json`) and tells you what a plan actually does:
 which attribute forces a replace, what depends on the resource, and whether you're about to lose
 data in prod.
@@ -34,10 +36,10 @@ Read-only: it never runs `apply` and never calls a cloud API.
 - Dependency graph across modules, `count` and `for_each`; blast radius split into direct and
   indirect dependents.
 - 12 rules (generic + AWS), each finding with evidence and a confidence. See
-  [docs/rules.md](docs/rules.md).
+  [docs/rules.md](https://github.com/k8r4a7n2fg23k/tf-diff/blob/main/docs/rules.md).
 - Output as terminal, JSON, Markdown (PR comments) or SARIF (code scanning). See
-  [docs/outputs.md](docs/outputs.md).
-- 10k-resource plan in ~4.5 s and ~220 MB. See [docs/performance.md](docs/performance.md).
+  [docs/outputs.md](https://github.com/k8r4a7n2fg23k/tf-diff/blob/main/docs/outputs.md).
+- 10k-resource plan in ~4.5 s and ~220 MB. See [docs/performance.md](https://github.com/k8r4a7n2fg23k/tf-diff/blob/main/docs/performance.md).
 
 What changed between versions: [CHANGELOG.md](CHANGELOG.md).
 
@@ -129,8 +131,11 @@ steps:
     run: |
       set +e
       tf-diff check tfplan.json --format sarif > tf-diff.sarif
-      echo "code=$?" >> "$GITHUB_OUTPUT"
-  - uses: github/codeql-action/upload-sarif@v3
+      code=$?
+      set -e
+      [ "$code" -le 1 ] || exit "$code"   # 2-4: no usable report, nothing to upload
+      echo "code=$code" >> "$GITHUB_OUTPUT"
+  - uses: github/codeql-action/upload-sarif@v4
     with:
       sarif_file: tf-diff.sarif
       category: tf-diff
@@ -139,7 +144,8 @@ steps:
     run: exit 1
 ```
 
-`set +e` lets the SARIF upload and the comment go out before the job fails. Code scanning is
+`set +e` lets the SARIF upload and the comment go out before a failed check fails the job.
+Exit 2-4 leaves no report and fails it at once. Code scanning is
 free on public repos; private ones need GitHub Code Security.
 
 ## How it's built
@@ -162,7 +168,7 @@ Dependencies only point inward; import-linter checks that.
 
 ## Examples
 
-[`examples/production-simulation`](examples/production-simulation) is a stack made of
+[`examples/production-simulation`](https://github.com/k8r4a7n2fg23k/tf-diff/tree/main/examples/production-simulation) is a stack made of
 `terraform_data`, so it runs without a cloud. `dangerous.tfvars` shrinks the zones, replaces the
 database, rotates a password and drops workers:
 
@@ -173,7 +179,7 @@ terraform plan -var-file=dangerous.tfvars -out=tfplan && terraform show -json tf
 tf-diff analyze tfplan.json --environment production
 ```
 
-[`examples/aws-simulation`](examples/aws-simulation) uses the real `hashicorp/aws` provider
+[`examples/aws-simulation`](https://github.com/k8r4a7n2fg23k/tf-diff/tree/main/examples/aws-simulation) uses the real `hashicorp/aws` provider
 against [Moto](https://github.com/getmoto/moto) (local AWS emulator, fake keys): VPC across three
 zones, security groups, RDS, S3, DynamoDB, an ASG behind a load balancer. Apply `baseline.tfvars`,
 then plan one of:
@@ -184,7 +190,7 @@ then plan one of:
   redundancy findings
 
 ```bash
-pip install "moto[server]" && moto_server -H 127.0.0.1 -p 5555
+pip install "moto[server]" && moto_server -H 127.0.0.1 -p 5555 &   # or in another terminal
 cd examples/aws-simulation
 terraform init && terraform apply -var-file=baseline.tfvars -auto-approve
 terraform plan -var-file=dangerous.tfvars -out=tfplan && terraform show -json tfplan > tfplan.json
@@ -212,4 +218,4 @@ make mutate                    # mutation testing, Linux or WSL only (mutmut nee
 
 ## License
 
-Apache 2.0, see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](https://github.com/k8r4a7n2fg23k/tf-diff/blob/main/LICENSE).

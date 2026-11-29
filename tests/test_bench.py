@@ -65,7 +65,7 @@ def test_chain_puts_every_resource_in_the_blast_radius_of_the_first(tmp_path: Pa
 def test_measure_times_every_stage(tmp_path: Path) -> None:
     out = tmp_path / "plan.json"
     bench.generate("mixed", 20, out)
-    result = bench.measure(out, "mixed")
-    assert set(result.stages) == {"read", *bench.STAGES}
-    assert (result.resources, result.output_chars["json"] > 0) == (22, True)
-    assert result.peak_mb > 0
+    measured = bench.measure(out, "mixed")
+    assert set(measured.stages) == {"read", *bench.STAGES}
+    assert (measured.resources, measured.output_chars["json"] > 0) == (22, True)
+    assert measured.peak_mb > 0

@@ -5,22 +5,51 @@ description = "Terraform Semantic Diff & Infra Risk Analyzer"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 readme = "README.md"
+authors = [{ name = "k8r4a7n2fg23k" }]
 requires-python = ">=3.10"
+keywords = [
+    "terraform",
+    "opentofu",
+    "terraform-plan",
+    "infrastructure-as-code",
+    "iac",
+    "aws",
+    "devops",
+    "sarif",
+]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: System :: Systems Administration",
 ]
+# floors: the oldest set the test suite passes on (CI job "lowest"); ceilings: next major.
+# typer under 0.16 crashes on click 8.2+, pydantic.JsonValue needs 2.5
 dependencies = [
-    "pydantic>=2",
-    "pyyaml",
-    "rich",
-    "typer",
-    "typing-extensions>=4.4",
+    "pydantic>=2.5,<3",
+    "pyyaml>=6.0.1,<7",
+    "rich>=13.7,<16",
+    "typer>=0.16,<1",
+    "typing-extensions>=4.6.1,<5",
 ]
+
+[project.urls]
+Homepage = "https://github.com/k8r4a7n2fg23k/tf-diff"
+Issues = "https://github.com/k8r4a7n2fg23k/tf-diff/issues"
+Changelog = "https://github.com/k8r4a7n2fg23k/tf-diff/blob/main/CHANGELOG.md"
 
 [project.scripts]
 tf-diff = "tfdiff.cli:main"
@@ -158,5 +187,5 @@ do_not_mutate = [
     "src/tfdiff/terraform/*",
 ]
 pytest_add_cli_args_test_selection = ["tests/"]
-# tests read the test gate and the examples from the copy too
-also_copy = ["scripts/", "examples/"]
+# tests read the test gate, the PR comment script and the examples from the copy too
+also_copy = ["scripts/", ".github/", "examples/"]

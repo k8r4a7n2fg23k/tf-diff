@@ -331,7 +331,9 @@ configuration = {
     }
 }
 
-target = ROOT / "tests" / "golden" / "rule-catalogue" / "plan.json"
-document = json.loads(plan_text(*changes, configuration=configuration))
-target.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
-sys.stdout.write(f"wrote {target} with {len(changes)} resource changes\n")
+if __name__ == "__main__":
+    target = ROOT / "tests" / "golden" / "rule-catalogue" / "plan.json"
+    document = json.loads(plan_text(*changes, configuration=configuration))
+    # LF on every platform, like the golden writer: a CRLF rerun on Windows would churn the file
+    target.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8", newline="\n")
+    sys.stdout.write(f"wrote {target} with {len(changes)} resource changes\n")

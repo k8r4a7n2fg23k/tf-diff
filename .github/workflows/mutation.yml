@@ -1,0 +1,48 @@
+name: mutation
+
+on:
+  pull_request:
+    paths:
+      - "src/tfdiff/rules/**"
+      - "src/tfdiff/analysis/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+  schedule:
+    - cron: "17 3 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutmut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.6"
+          python-version: "3.14"
+      - run: uv sync --locked
+      # mutmut re-tests only functions whose source changed; the monthly run starts clean and
+      # saves the cache pull requests start from, since a PR's own cache is not shared
+      - if: github.event_name != 'schedule'
+        uses: actions/cache@v6
+        with:
+          path: mutants
+          key: mutmut-${{ github.sha }}
+          restore-keys: mutmut-
+      - run: uv run mutmut run
+      - if: github.event_name == 'schedule'
+        uses: actions/cache/save@v6
+        with:
+          path: mutants
+          key: mutmut-${{ github.sha }}
+      - run: uv run mutmut results
+      # mutmut exits 0 even with survivors, and uncovered code shows up as "not checked",
+      # so require every mutant to be killed
+      - run: |
+          uv run mutmut export-cicd-stats
+          jq -e '.killed + .timeout + .skipped == .total' mutants/mutmut-cicd-stats.json

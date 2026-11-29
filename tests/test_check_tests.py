@@ -30,8 +30,47 @@ _SPEC.loader.exec_module(gate)
             "    monkeypatch.setattr(cli, 'parse', None)\n    assert parse(text) == 1\n",
             "patches our own code",
         ),
+        ("    pytest.raises(ValueError, parse, text)\n", None),
+        ("    pytest.raises(ValueError)\n", "no assertion that can fail"),
+        ("    with pytest.raises(Exception):\n        parse(text)\n", "no assertion that can fail"),
+        (
+            "    found = parse(text)\n    assert found is not None and isinstance(found, int)\n",
+            "no assertion that can fail",
+        ),
+        ("    def helper():\n        assert parse(text) == 1\n", "no assertion that can fail"),
+        (
+            "    monkeypatch.setattr(cli.config, 'load', None)\n    assert parse(text) == 1\n",
+            "patches our own code",
+        ),
+        (
+            "    monkeypatch.setattr(target='tfdiff.cli.load', name='x', value=None)\n"
+            "    assert parse(text) == 1\n",
+            "patches our own code",
+        ),
+        (
+            "    def fake():\n        monkeypatch.setattr(cli, 'parse', None)\n"
+            "    fake()\n    assert parse(text) == 1\n",
+            "patches our own code",
+        ),
     ],
-    ids=["call", "bare-name", "len", "is-not-none", "no-assert", "compare", "raises", "patch"],
+    ids=[
+        "call",
+        "bare-name",
+        "len",
+        "is-not-none",
+        "no-assert",
+        "compare",
+        "raises",
+        "patch",
+        "raises-call-form",
+        "raises-without-call",
+        "raises-anything",
+        "weak-and-weak",
+        "uncalled-helper",
+        "patch-nested-module",
+        "patch-target-keyword",
+        "patch-in-helper",
+    ],
 )
 def test_weak_tests_are_flagged(tmp_path: Path, body: str, complaint: str | None) -> None:
     source = tmp_path / "test_sample.py"

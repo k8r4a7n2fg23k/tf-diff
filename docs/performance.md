@@ -13,7 +13,7 @@ Each run is its own process, so peak memory is for that plan only. Stage times a
 ## Results
 
 AMD Ryzen 5 7535HS laptop (tf-diff is single-threaded), Windows 11, Python 3.14.8, machine in
-normal use, so allow ~15% noise. Rows up to 10k are the median of 3 runs, 50k is a single run.
+normal use, so allow ~15% noise. Rows up to 10k are the median of 3 runs (`--repeat 3`), 50k is a single run.
 
 Plans are generated (`mixed` shape): ten `for_each` module calls, ten resources per instance,
 cross-module references and one VPC everything hangs off. 84% of resources are unchanged, like a

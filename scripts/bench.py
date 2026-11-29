@@ -62,12 +62,10 @@ POLICY = json.dumps(
     }
 )
 
-# generated plan JSON: nested freely; tf-diff checks it when it reads it
+# generated plan JSON: nested freely, and a precise type for hand-built JSON trees costs more
+# than it catches; tf-diff checks the result when it reads it
 Json: TypeAlias = dict[str, Any]
 _T = TypeVar("_T")
-
-
-# ---------------------------------------------------------------------------- plan generation
 
 
 def _change(  # noqa: PLR0913  - mirrors the fields of a resource change
@@ -218,14 +216,14 @@ def _unit(prefix: str, n: int) -> Iterator[Json]:
     policy = {**_base("policy", n), "name": f"app-{n}", "policy": POLICY}
     yield _change(f"{prefix}aws_iam_policy.app", "aws_iam_policy", ["no-op"], policy, policy)
     for index in range(3):
-        data = {"id": f"td-{n}-{index}", "input": f"v{n}", "output": f"v{n}"}
+        state = {"id": f"td-{n}-{index}", "input": f"v{n}", "output": f"v{n}"}
         created = n % 5 == index
         yield _change(
             f"{prefix}terraform_data.hook[{index}]",
             "terraform_data",
             ["create"] if created else ["no-op"],
-            None if created else data,
-            data,
+            None if created else state,
+            state,
             provider=BUILTIN,
         )
 
@@ -285,8 +283,8 @@ def mixed(resources: int) -> Json:
         }
     edge = _resource("terraform_data", "edge", {"input": _refs("module.svc0.sg")})
     edge["provider_config_key"] = "terraform"
-    data = {"id": "edge", "input": "a", "output": "a"}
-    changes.append(_change("terraform_data.edge", "terraform_data", ["no-op"], data, data))
+    state = {"id": "edge", "input": "a", "output": "a"}
+    changes.append(_change("terraform_data.edge", "terraform_data", ["no-op"], state, state))
     root = {
         "resources": [_resource("aws_vpc", "main", {}), edge],
         "module_calls": calls,
@@ -405,9 +403,6 @@ def generate(shape: str, resources: int, out: Path) -> None:
     out.write_text(json.dumps(SHAPES[shape](resources)), encoding="utf-8")
 
 
-# ---------------------------------------------------------------------------- measurement
-
-
 class _Counters(ctypes.Structure):
     _fields_ = [
         ("cb", ctypes.c_ulong),
@@ -493,9 +488,9 @@ def measure(plan: Path, shape: str) -> Result:
     def stage(name: str, run: Callable[[], _T]) -> _T:
         gc.collect()
         wall, cpu = time.perf_counter(), time.process_time()
-        result = run()
+        value = run()
         stages[name] = Stage(time.perf_counter() - wall, time.process_time() - cpu, peak_mb())
-        return result
+        return value
 
     started = time.perf_counter()
     text = stage("read", partial(plan.read_text, encoding="utf-8"))
@@ -536,6 +531,7 @@ def _run(plan: Path, shape: str) -> Result:
         [sys.executable, __file__, "measure", str(plan), "--shape", shape],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
         cwd=ROOT,
     )
@@ -570,9 +566,9 @@ def _median(runs: list[Result]) -> Result:
 
 
 def series(shape: str, resources: int, repeat: int, folder: Path) -> Result:
+    # always fresh: a plan left from an older generator would measure the wrong thing
     plan = folder / f"{shape}-{resources}.json"
-    if not plan.exists():
-        generate(shape, resources, plan)
+    generate(shape, resources, plan)
     return _median([_run(plan, shape) for _ in range(repeat)])
 
 
@@ -582,26 +578,26 @@ HEAD = ("shape", "resources", "changed", "findings", "edges", "plan MB", *STAGES
         "peak MB")  # fmt: skip
 
 
-def row(result: Result | BenchError) -> str:
-    if isinstance(result, BenchError):
-        return f"| error: {result} |"
+def row(run: Result | BenchError) -> str:
+    if isinstance(run, BenchError):
+        return f"| error: {run} |"
     cells = [
-        result.shape,
-        f"{result.resources:,}",
-        f"{result.changed:,}",
-        f"{result.findings:,}",
-        f"{result.edges:,}",
-        f"{result.plan_mb:.1f}",
-        *(f"{result.stages[name].wall:.2f}" for name in STAGES),
-        f"{result.total_wall:.2f}",
-        f"{result.peak_mb:.0f}",
+        run.shape,
+        f"{run.resources:,}",
+        f"{run.changed:,}",
+        f"{run.findings:,}",
+        f"{run.edges:,}",
+        f"{run.plan_mb:.1f}",
+        *(f"{run.stages[name].wall:.2f}" for name in STAGES),
+        f"{run.total_wall:.2f}",
+        f"{run.peak_mb:.0f}",
     ]
     return "| " + " | ".join(cells) + " |"
 
 
-def table(results: list[Result | BenchError]) -> str:
+def table(runs: list[Result | BenchError]) -> str:
     lines = ["| " + " | ".join(HEAD) + " |", "|" + "---|" * len(HEAD)]
-    return "\n".join([*lines, *map(row, results)]) + "\n"
+    return "\n".join([*lines, *map(row, runs)]) + "\n"
 
 
 def _attempt(shape: str, resources: int, repeat: int, folder: Path) -> Result | BenchError:
@@ -640,23 +636,23 @@ def main() -> None:
             sys.stdout.write(json.dumps(asdict(measure(args.plan, args.shape))))
         case "matrix":
             args.dir.mkdir(parents=True, exist_ok=True)
-            results = [
+            runs = [
                 _attempt(args.shape, int(size), args.repeat, args.dir)
                 for size in args.sizes.split(",")
             ]
             if args.json:
-                raw = [asdict(item) if isinstance(item, Result) else str(item) for item in results]
+                raw = [asdict(run) if isinstance(run, Result) else str(run) for run in runs]
                 args.json.write_text(json.dumps(raw, indent=1), encoding="utf-8")
-            sys.stdout.write(table(results))
+            sys.stdout.write(table(runs))
         case "check":
             with tempfile.TemporaryDirectory() as folder:
-                result = _attempt(args.shape, args.resources, 1, Path(folder))
-            sys.stdout.write(table([result]))
-            if isinstance(result, BenchError):
-                sys.exit(str(result))
-            if result.total_wall > args.budget:
+                outcome = _attempt(args.shape, args.resources, 1, Path(folder))
+            sys.stdout.write(table([outcome]))
+            if isinstance(outcome, BenchError):
+                sys.exit(str(outcome))
+            if outcome.total_wall > args.budget:
                 sys.exit(f"slower than {args.budget} s")
-            if result.peak_mb > args.max_mb:
+            if outcome.peak_mb > args.max_mb:
                 sys.exit(f"more memory than {args.max_mb} MiB")
 
 

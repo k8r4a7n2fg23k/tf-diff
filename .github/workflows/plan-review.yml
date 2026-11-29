@@ -1,0 +1,97 @@
+name: plan-review
+
+# End to end on the AWS example: state applied from the base branch, plan from the pull request,
+# against Moto (a local AWS emulator) so no cloud account is needed.
+on:
+  pull_request:
+    paths:
+      - "examples/aws-simulation/**"
+      - "src/**"
+      - ".github/scripts/pr-comment.js"
+      - ".github/workflows/plan-review.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+# one run per pull request: two at once could both find no comment and both post one
+concurrency:
+  group: plan-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  EXAMPLE: examples/aws-simulation
+
+jobs:
+  tf-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/checkout@v7
+        with:
+          path: head
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.1"
+          terraform_wrapper: false
+      - run: pip install "uv==0.13.6" "moto[server]==5.2.5"
+      - name: Start Moto
+        run: |
+          moto_server -H 127.0.0.1 -p 5555 > "$RUNNER_TEMP/moto.log" 2>&1 &
+          for _ in $(seq 30); do curl -fs http://127.0.0.1:5555/moto-api/ > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/moto.log"
+          exit 1
+      - name: Apply the base branch
+        working-directory: base/${{ env.EXAMPLE }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve -var-file=baseline.tfvars
+      - name: Plan the pull request
+        working-directory: head/${{ env.EXAMPLE }}
+        run: |
+          cp "$GITHUB_WORKSPACE/base/$EXAMPLE/terraform.tfstate" .
+          terraform init -input=false
+          terraform plan -input=false -var-file=baseline.tfvars -out=tfplan
+          terraform show -json tfplan > "$GITHUB_WORKSPACE/head/tfplan.json"
+      - name: Check
+        id: check
+        working-directory: head
+        run: |
+          uv sync --locked
+          uv run tf-diff analyze tfplan.json --format markdown > tf-diff.md
+          set +e
+          uv run tf-diff check tfplan.json --format sarif > tf-diff.sarif
+          code=$?
+          set -e
+          # 1 is the verdict, reported after the upload; 2-4 mean no usable report
+          [ "$code" -le 1 ] || exit "$code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      # a pull request from a fork gets a read-only token: no upload, no comment, the verdict stays
+      - uses: github/codeql-action/upload-sarif@v4
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          sarif_file: head/tf-diff.sarif
+          checkout_path: head
+          category: tf-diff
+      - name: Comment on the pull request
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const comment = require(`${process.env.GITHUB_WORKSPACE}/head/.github/scripts/pr-comment.js`);
+            core.info(await comment({ github, context, path: "head/tf-diff.md" }));
+      - name: Fail on findings
+        if: steps.check.outputs.code != '0'
+        run: |
+          echo "tf-diff check exited ${{ steps.check.outputs.code }}"
+          exit 1
