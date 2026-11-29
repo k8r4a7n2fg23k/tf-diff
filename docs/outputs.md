@@ -53,16 +53,16 @@ Values are `{"state": "known" | "unknown" | "null" | "sensitive", "value": ...}`
 ## Markdown (`-f markdown`)
 
 For PR comments. First line is `<!-- tf-diff:report -->`, so CI can find and update the same
-comment. A findings table, a collapsed `<details>` block with the evidence per resource, and a
-collapsed table of suppressed findings.
+comment. A findings table, a collapsed `<details>` block with the evidence per resource, a
+collapsed table of suppressed findings and a list of other changes.
 
 ## SARIF (`-f sarif`)
 
 SARIF 2.1.0 for GitHub code scanning, one result per finding. Each result points at the plan file
 (line 1), or `stdin` for a piped plan, with the resource address as a logical location. Levels: critical/high `error`, medium
 `warning`, low/info `note`; rules also carry `security-severity`. `partialFingerprints` hash the
-rule id, address and evidence labels (attribute paths, never values), so alerts stay the same
-across runs.
+rule id, address, confidence and evidence labels (attribute paths, never values), so alerts stay
+the same across runs.
 
 Suppressed findings go in as results with `suppressions` (kind `external`, the reason as
 justification), so a SARIF viewer can tell them apart. They come last, so at GitHub's limit of

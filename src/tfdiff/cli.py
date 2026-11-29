@@ -28,6 +28,7 @@ from tfdiff.model.findings import Confidence, Severity
 from tfdiff.model.plan import Plan
 from tfdiff.model.report import Report
 from tfdiff.model.settings import Settings
+from tfdiff.model.text import printable
 from tfdiff.report import document, markdown, sarif, terminal
 from tfdiff.rules.registry import RULES, RULES_VERSION
 from tfdiff.terraform.parser import MAX_SIZE, PLAN_FILE, parse
@@ -152,7 +153,7 @@ def _exit_codes() -> Iterator[None]:
 
 
 def _fail(error: TfDiffError, code: Exit) -> None:
-    _stderr().print(f"error: {error}", markup=False)
+    _stderr().print(f"error: {printable(str(error))}", markup=False)
     raise typer.Exit(code)
 
 

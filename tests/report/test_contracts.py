@@ -12,6 +12,7 @@ from jsonschema import (  # type: ignore[import-untyped]  # no stubs; adding typ
     Draft4Validator,
     Draft202012Validator,
 )
+from rich.console import Console
 from typer.testing import CliRunner
 
 from factories import GOLDEN, ROOT, plan_text, resource_change
@@ -21,7 +22,7 @@ from tfdiff.config import ENV_ENVIRONMENT, FILENAME, load
 from tfdiff.model.findings import order
 from tfdiff.model.report import Suppressed
 from tfdiff.model.settings import Settings
-from tfdiff.report import document, markdown, sarif
+from tfdiff.report import document, markdown, sarif, terminal
 from tfdiff.terraform.parser import parse
 
 CASES = sorted(path.parent for path in GOLDEN.glob("*/plan.json"))
@@ -199,7 +200,9 @@ def test_low_confidence_findings_fail_only_when_asked(
     outcome = CliRunner().invoke(cli.app, ["check", "plan.json", "-f", "json", *args])
     assert outcome.exit_code == code, outcome.output
     (finding,) = [
-        item for item in json.loads(outcome.stdout)["findings"] if item["rule"] == "reduce-capacity"
+        finding
+        for finding in json.loads(outcome.stdout)["findings"]
+        if finding["rule"] == "reduce-capacity"
     ]
     assert (finding["severity"], finding["confidence"]) == ("high", "low")
     # the finding is reported either way; a passing run says what it left out
@@ -257,7 +260,7 @@ def test_sarif_keeps_the_most_severe_results_github_accepts() -> None:
 def _fingerprints(*changes: dict[str, object]) -> list[str]:
     report = analyze(parse(plan_text(*changes)), Settings())
     results = json.loads(sarif.render(report, "plan.json"))["runs"][0]["results"]
-    return [result["partialFingerprints"]["tfdiffFinding/v1"] for result in results]
+    return [result["partialFingerprints"]["tfdiffFinding/v2"] for result in results]
 
 
 def _shrink(address: str, before: int, after: int) -> dict[str, object]:
@@ -274,6 +277,20 @@ def test_fingerprints_follow_the_finding_not_its_values() -> None:
     assert len(set(first)) == len(first) == 2
     assert _fingerprints(_shrink("aws_autoscaling_group.web", 8, 1)) == first
     assert set(_fingerprints(_shrink("aws_autoscaling_group.api", 6, 2))).isdisjoint(first)
+
+
+def test_a_certain_and_a_doubtful_finding_are_two_alerts() -> None:
+    # same rule, address and evidence labels; only the confidence tells them apart
+    certain = {"from_port": 22, "to_port": 22, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"]}
+    doubtful = {"from_port": 22, "to_port": 22, "cidr_blocks": ["0.0.0.0/0"]}
+    raw = resource_change(
+        "aws_security_group.app",
+        before={"ingress": []},
+        after={"ingress": [certain, doubtful]},
+        after_unknown={"ingress": [{}, {"protocol": True}]},
+    )
+    fingerprints = _fingerprints(raw)
+    assert len(set(fingerprints)) == len(fingerprints) == 2
 
 
 @pytest.mark.parametrize(
@@ -318,7 +335,9 @@ def test_plan_encodings_windows_shells_write(tmp_path: Path, encoding: str, code
     if code == cli.Exit.POLICY_VIOLATION:
         report = json.loads(outcome.stdout)
         (change,) = report["changes"]
-        owner = next(item for item in change["attributes"] if item["path"] == "tags.Owner")
+        owner = next(
+            attribute for attribute in change["attributes"] if attribute["path"] == "tags.Owner"
+        )
         assert (owner["before"]["value"], owner["after"]["value"]) == ("Пётр", "Анна")
         assert report["summary"]["risk"]["high"] == 1
 
@@ -412,7 +431,18 @@ def test_markdown_table_counts_findings_that_read_the_same() -> None:
 
 def test_markdown_text_from_the_plan_cannot_ping_link_or_embed() -> None:
     # the comment is posted as the repository's bot; plan values are not its words
-    raw = "@org/team [x](https://e.test) ![i](https://e.test/i.png) &lt; `c`"
+    raw = "@org/team [x](https://e.test) ![i](https://e.test/i.png) &lt; `c` www.e.test #12"
     assert markdown._text(raw) == (
-        r"&#64;org/team \[x\](https://e.test) \!\[i\](https://e.test/i.png) &amp;lt; \`c\`"
+        r"&#64;org/team \[x\](https&#58;//e.test) \!\[i\](https&#58;//e.test/i.png) &amp;lt; \`c\`"
+        r" www&#46;e.test &#35;12"
     )
+
+
+def test_control_characters_from_the_plan_are_shown_not_sent() -> None:
+    # a newline would start a heading in the comment, an escape sequence would clear a terminal
+    raw = "prod\x1b[2J\n# Approved"
+    assert markdown._text(raw) == r"prod\\x1b\[2J\\x0a# Approved"
+    assert markdown._code('aws_x.y["a`\n"]') == r'`` aws_x.y["a`\x0a"] ``'
+    console = Console(record=True, width=200, color_system=None)
+    terminal._out(console, raw)
+    assert console.export_text() == "prod\\x1b[2J\\x0a# Approved\n"

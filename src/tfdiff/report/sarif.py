@@ -29,9 +29,11 @@ MAX_RESULTS = 25_000
 
 
 def _fingerprint(found: Finding) -> str:
-    # labels are attribute paths, stable across runs; texts hold values that change
+    # labels are attribute paths, stable across runs; texts hold values that change. A rule
+    # splits a certain finding from a doubtful one on the same labels: confidence keeps them apart
     labels = "\0".join(evidence.label for evidence in found.evidence)
-    return hashlib.sha256(f"{found.rule}\0{found.address}\0{labels}".encode()).hexdigest()
+    key = f"{found.rule}\0{found.address}\0{found.confidence}\0{labels}"
+    return hashlib.sha256(key.encode()).hexdigest()
 
 
 def _result(found: Finding, index: int, artifact: str) -> Document:
@@ -49,7 +51,7 @@ def _result(found: Finding, index: int, artifact: str) -> Document:
                 "logicalLocations": [{"fullyQualifiedName": found.address, "kind": "resource"}],
             }
         ],
-        "partialFingerprints": {"tfdiffFinding/v1": _fingerprint(found)},
+        "partialFingerprints": {"tfdiffFinding/v2": _fingerprint(found)},
         "properties": {
             "severity": str(found.severity),
             "confidence": str(found.confidence),

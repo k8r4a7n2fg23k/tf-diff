@@ -1,18 +1,21 @@
 """Markdown for PR comments. The first line is a stable marker so CI can update one comment."""
 
 import html
+import re
 from collections import Counter
 
 from tfdiff.model.report import Report, action_counts, severity_counts
+from tfdiff.model.text import printable
 
 MARKER = "<!-- tf-diff:report -->"
 
 
 def _text(raw: str) -> str:
     # evidence holds plan values: no markup, links, images or @mentions from them in a bot comment
+    # first, before any entity of ours puts a # in front of a digit: `#12` links an issue
+    escaped = re.sub("#(?=[0-9])", "&#35;", printable(raw).replace("&", "&amp;"))
     return (
-        raw.replace("&", "&amp;")
-        .replace("\\", "\\\\")
+        escaped.replace("\\", "\\\\")
         .replace("|", "\\|")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
@@ -23,12 +26,20 @@ def _text(raw: str) -> str:
         .replace("]", "\\]")
         .replace("!", "\\!")
         .replace("@", "&#64;")
+        # GitHub links a bare URL or www. address even outside link syntax
+        .replace("://", "&#58;//")
+        .replace("www.", "www&#46;")
     )
 
 
 def _code(raw: str) -> str:
-    # GitHub splits table rows on | even inside a code span
-    return "`" + raw.replace("`", "'").replace("|", r"\|") + "`"
+    # GitHub splits table rows on | even inside a code span; a longer fence keeps a backtick, so
+    # the address still pastes into `tf-diff explain`
+    text = printable(raw).replace("|", r"\|")
+    if "`" not in text:
+        return f"`{text}`"
+    fence = "`" * (max(len(run) for run in re.findall("`+", text)) + 1)
+    return f"{fence} {text} {fence}"
 
 
 def render(report: Report) -> str:
@@ -72,7 +83,7 @@ def render(report: Report) -> str:
             continue
         lines += [
             # markdown is off inside an HTML block: a code span would show its backticks
-            f"<details><summary><code>{html.escape(assessment.change.label)}</code>: "
+            f"<details><summary><code>{html.escape(printable(assessment.change.label))}</code>: "
             f"{assessment.change.action}"
             + (f", score {assessment.score.value}/100" if assessment.score else "")
             + "</summary>",

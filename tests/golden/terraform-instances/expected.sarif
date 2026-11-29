@@ -243,7 +243,7 @@
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v1": "08513b30c815958b567636f119383a9d67fbdf93b4083ee454b99a671f101200"
+            "tfdiffFinding/v2": "ebb57b57210684e9ac5d170ca1f7d2a95b68282aed36c98d60d4d50908153f99"
           },
           "properties": {
             "severity": "medium",
@@ -282,7 +282,7 @@
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v1": "c9ce1e390f645cb7e2f11bcfa4b12b37b495c68d57b421909bed91d9558a1f82"
+            "tfdiffFinding/v2": "43db2d8798c8a08fd91d28a66c85657f55f8261568d64a7a4b5995a805ba8ed2"
           },
           "properties": {
             "severity": "low",
@@ -321,7 +321,7 @@
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v1": "a8790b5fe65b20f33ae7ad351494e0a5837f425572ce20f87a0beb2f5c584b95"
+            "tfdiffFinding/v2": "0291c9a2f7b58058bf460588cf19ad123e9b0e8a3ecfebce2c430e327c4aa65f"
           },
           "properties": {
             "severity": "low",

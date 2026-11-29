@@ -6,6 +6,7 @@ from rich.text import Text
 from tfdiff.model.findings import Finding, Severity
 from tfdiff.model.graph import BlastRadius
 from tfdiff.model.report import Assessment, Report, action_counts, severity_counts
+from tfdiff.model.text import printable
 from tfdiff.model.values import show, show_path
 from tfdiff.rules.rule import Rule
 
@@ -21,7 +22,11 @@ LABEL = 14
 
 
 def _out(console: Console, *parts: str | tuple[str, str]) -> None:
-    console.print(Text.assemble(*parts), markup=False, highlight=False, soft_wrap=True)
+    shown = [
+        printable(part) if isinstance(part, str) else (printable(part[0]), part[1])
+        for part in parts
+    ]
+    console.print(Text.assemble(*shown), markup=False, highlight=False, soft_wrap=True)
 
 
 def _row(console: Console, label: str, text: str, indent: int = 2) -> None:
