@@ -3,6 +3,11 @@
 `RULES_VERSION` (in `tf-diff version`) changes when a rule's logic or severity changes, and the
 JSON report's `schema_version` only on a breaking change to its shape. Both are noted here.
 
+## 0.6.1 (2026-11-30)
+
+- Fixed: `tf-diff --help | head` exited 1 on Linux.
+- Fixed: an error with stderr closed exited 1 or 120 instead of its own code.
+
 ## 0.6.0 (2026-11-30)
 
 - `tf-diff check -` reads the plan from stdin: `terraform show -json tfplan | tf-diff check -`.

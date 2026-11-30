@@ -6,8 +6,8 @@
       "tool": {
         "driver": {
           "name": "tf-diff",
-          "version": "0.6.0",
-          "semanticVersion": "0.6.0",
+          "version": "0.6.1",
+          "semanticVersion": "0.6.1",
           "rules": [
             {
               "id": "backup-disabled",
