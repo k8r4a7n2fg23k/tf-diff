@@ -22,12 +22,12 @@ version. It's `"2"` since 0.4.0, which added `suppressed`.
 ```json
 {
   "schema_version": "2",
-  "tool": {"name": "tf-diff", "version": "0.5.0", "rules_version": "1"},
+  "tool": {"name": "tf-diff", "version": "0.6.0", "rules_version": "2"},
   "plan": {"format_version": "1.2", "terraform_version": "1.16.0"},
   "environment": "production",
   "summary": {"resources": 12, "changed": 10, "ignored": 0, "suppressed": 1,
-              "actions": {"create": 1, "update": 7, "delete": 1, "replace": 1}, "risk": {"critical": 5, "high": 1, "medium": 0, "low": 0, "info": 1}},
-  "warnings": [],
+              "actions": {"create": 1, "update": 7, "delete": 1, "replace": 1}, "risk": {"critical": 5, "high": 2, "medium": 0, "low": 0, "info": 1}},
+  "warnings": ["1 resource(s), module call(s) or output(s) read locals ..."],
   "findings": [{"rule": "...", "severity": "critical", "resource": "...", "title": "...",
                 "reason": "...", "confidence": "high", "evidence": [{"label": "...", "text": "..."}]}],
   "suppressed": [{"finding": {"rule": "replace-resource", "...": "..."},
@@ -40,7 +40,7 @@ version. It's `"2"` since 0.4.0, which added `suppressed`.
                                "after": {"state": "known", "value": "io2"},
                                "forces_replacement": true}],
                "dependencies": [], "blast_radius": {"direct": [], "indirect": []},
-               "score": {"value": 97, "confidence": "high", "factors": ["+60 ..."]}, "findings": ["..."]}],
+               "score": {"value": 85, "confidence": "high", "factors": ["+60 ..."]}, "findings": ["..."]}],
   "ignored": []
 }
 ```

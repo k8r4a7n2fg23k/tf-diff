@@ -3,6 +3,31 @@
 `RULES_VERSION` (in `tf-diff version`) changes when a rule's logic or severity changes, and the
 JSON report's `schema_version` only on a breaking change to its shape. Both are noted here.
 
+## 0.6.0 (2026-11-30)
+
+- `tf-diff check -` reads the plan from stdin: `terraform show -json tfplan | tf-diff check -`.
+- Clear errors for the usual wrong inputs: the binary file from `terraform plan -out`, the text of
+  `terraform show`, a `terraform plan -json` log, an empty file.
+- `terraform show -json` without a plan file prints state, not a plan. It used to pass `check`
+  as "No changes" and is rejected now.
+- Fixed: a value that turned sensitive in the change was printed in clear on the side where it
+  wasn't sensitive yet.
+- Replacements under `lifecycle { destroy = false }` are no longer rejected: they are creates.
+- Rules version 2:
+  - keys in `tags`, `labels` and `variables` aren't settings: a tag `encrypted = "false"` was a
+    critical finding
+  - `security-group-wide-open`: an admin port with one unknown bound is critical
+  - `s3-public-access-weakened` fires on a deleted block only if it had a guard on
+  - `backup-disabled` covers DocumentDB and Neptune
+  - `destroy-production-resource` skips data sources
+  - no blast radius for deposed objects left by create_before_destroy
+- SARIF fingerprints include the confidence, so existing code scanning alerts reopen once.
+- Control characters from the plan are escaped in all reports. Markdown doesn't turn URLs and
+  `#123` into links.
+- Config: a duplicate key, or a string where a number or boolean goes, is a config error.
+- Dependencies have floors and ceilings. typer below 0.16 crashed with click 8.2.
+- CI runs on Linux and Windows, Python 3.10 to 3.15, with real Terraform and OpenTofu.
+
 ## 0.5.0 (2026-11-26)
 
 - OpenTofu: plans from `tofu show -json` are read the same way as Terraform's. Checked on
