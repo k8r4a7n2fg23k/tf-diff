@@ -396,6 +396,24 @@ def test_help_into_a_closed_pipe_is_success(args: list[str]) -> None:
     assert (done.returncode, done.stderr.decode()) == (cli.Exit.SUCCESS, "")
 
 
+def test_error_into_a_closed_stderr_keeps_its_exit_code(tmp_path: Path) -> None:
+    # rich exits 1 on its own when stderr is gone, and the help guard must not read it as success
+    read, write = os.pipe()
+    os.close(read)
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", "from tfdiff.cli import main; main()", "check", "missing.json"],
+            stdout=subprocess.PIPE,
+            stderr=write,
+            cwd=tmp_path,
+            check=False,
+            timeout=120,
+        )
+    finally:
+        os.close(write)
+    assert (done.returncode, done.stdout.decode()) == (cli.Exit.INVALID_INPUT, "")
+
+
 def test_markdown_keeps_odd_for_each_keys_inside_their_cell() -> None:
     address = 'aws_instance.logs["a|<b>&c"]'
     text = markdown.render(

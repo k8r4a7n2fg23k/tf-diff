@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from enum import IntEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, TextIO
 from urllib.parse import quote
 
 import typer
@@ -56,24 +56,37 @@ class GraphFormat(StrEnum):
     JSON = "json"
 
 
+# a write to a closed pipe: EPIPE on posix, EINVAL on Windows
+_CLOSED = frozenset({errno.EPIPE, errno.EINVAL})
+
+
+def _drop(error: OSError, stream: TextIO) -> None:
+    if error.errno not in _CLOSED:
+        raise error
+    # the interpreter flushes the stream again at exit, and a failed flush there exits 120
+    os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+
+
 @contextmanager
 def _closed_pipe() -> Iterator[None]:
     try:
         yield
     except OSError as error:
-        # windows reports a write to a closed pipe as EINVAL, posix as EPIPE
-        if error.errno not in {errno.EPIPE, errno.EINVAL}:
+        _drop(error, sys.stdout)
+        raise typer.Exit(0) from None
+    except SystemExit as stop:
+        # typer prints help with a rich Console of its own, which points stdout at devnull and
+        # exits 1 on a closed pipe; ours raise instead (_Console), so nothing else exits here
+        if stop.code != 1:
             raise
-        # the interpreter flushes stdout again at exit; point it at devnull so that flush is quiet
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         raise typer.Exit(0) from None
 
 
 class _Group(TyperGroup):
     """Help piped into `head` exits 0, like a report does.
 
-    click prints help while it parses arguments, before any command runs; typer turns the
-    closed pipe into exit 1 on posix and lets it through as an internal error on Windows.
+    click prints help while it parses arguments, before any command runs; typer's rich turns
+    the closed pipe into exit 1 on posix, and on Windows it gets through as an internal error.
     """
 
     # typer's own annotation is its vendored click Context, which differs between versions
@@ -126,20 +139,25 @@ EnvironmentOpt = Annotated[
 FormatOpt = Annotated[Format, typer.Option("--format", "-f", help="Report format.")]
 
 
-class _Stdout(Console):
+class _Console(Console):
     @override
     def on_broken_pipe(self) -> None:
-        # rich exits 1 here, which `check` callers read as a policy violation: let the guard decide
-        raise BrokenPipeError(errno.EPIPE, "stdout closed")
+        # rich exits 1 here, which `check` callers read as a policy violation: let the caller decide
+        raise BrokenPipeError(errno.EPIPE, "pipe closed")
 
 
 def _stdout() -> Console:
-    return _Stdout(highlight=False, soft_wrap=True)
+    return _Console(highlight=False, soft_wrap=True)
 
 
-def _stderr() -> Console:
+def _say(text: str) -> None:
     # soft_wrap: a CI log grep for a path or for "check failed" needs it on one line
-    return Console(stderr=True, highlight=False, soft_wrap=True)
+    console = _Console(stderr=True, highlight=False, soft_wrap=True)
+    try:
+        console.print(text, markup=False)
+    except OSError as error:
+        # nobody reads stderr any more; the exit code still carries the verdict
+        _drop(error, sys.stderr)
 
 
 @contextmanager
@@ -153,7 +171,7 @@ def _exit_codes() -> Iterator[None]:
 
 
 def _fail(error: TfDiffError, code: Exit) -> None:
-    _stderr().print(f"error: {printable(str(error))}", markup=False)
+    _say(f"error: {printable(str(error))}")
     raise typer.Exit(code)
 
 
@@ -250,11 +268,7 @@ def _pipe_guard() -> Iterator[None]:
         yield
         sys.stdout.flush()
     except OSError as error:
-        # windows reports a write to a closed pipe as EINVAL, posix as EPIPE
-        if error.errno not in {errno.EPIPE, errno.EINVAL}:
-            raise
-        # the interpreter flushes stdout again at exit; point it at devnull so that flush is quiet
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        _drop(error, sys.stdout)
 
 
 def _emit(report: Report, output: Format, plan: str) -> None:
@@ -319,19 +333,14 @@ def check(  # noqa: PLR0913, PLR0917  - Typer: one parameter per option
         failing = [
             found for found in severe if found.confidence.rank >= settings.fail_on_confidence.rank
         ]
-        stderr = _stderr()
         if doubtful := len(severe) - len(failing):
             # unknown until apply: the reviewer should look, but it does not block on its own
-            stderr.print(
+            _say(
                 f"note: {doubtful} low-confidence finding(s) at {settings.fail_on} or above "
-                "not counted; --fail-on-confidence low counts them",
-                markup=False,
+                "not counted; --fail-on-confidence low counts them"
             )
         if failing:
-            stderr.print(
-                f"check failed: {len(failing)} finding(s) at {settings.fail_on} or above",
-                markup=False,
-            )
+            _say(f"check failed: {len(failing)} finding(s) at {settings.fail_on} or above")
             raise typer.Exit(Exit.POLICY_VIOLATION)
 
 
