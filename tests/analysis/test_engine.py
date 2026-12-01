@@ -139,7 +139,9 @@ def test_a_replace_that_forgets_the_old_object_loses_no_data(actions: tuple[str,
     (assessment,) = report.assessments
     assert (assessment.change.action, assessment.change.actions) == (Action.CREATE, actions)
     assert report.findings == ()
-    assert "removed from state only" in assessment.why[-1]
+    assert assessment.why[-1] == (
+        "replaced; the old object is removed from state only and left in place"
+    )
 
 
 def test_a_deposed_object_has_no_dependents() -> None:

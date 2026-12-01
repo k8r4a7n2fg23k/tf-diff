@@ -90,5 +90,5 @@ FREE_FORM = frozenset({"tags", "tags_all", "labels", "variables"})
 def leaf(path: Path) -> str:
     """Last named segment: `ingress[0].cidr_blocks[1]` -> `cidr_blocks`; "" in a free-form map."""
     if any(part in FREE_FORM for part in path[:-1]):
-        return ""
+        return ""  # pragma: no mutate  - callers only compare it with attribute names
     return next(part for part in reversed(path) if isinstance(part, str))

@@ -164,3 +164,28 @@ def test_doubtful_opening_does_not_hide_a_certain_one() -> None:
         ("Ingress opened to the internet", Severity.HIGH, Confidence.HIGH),
         ("Ingress may open to the internet", Severity.CRITICAL, Confidence.LOW),
     ]
+
+
+@pytest.mark.parametrize(
+    ("after", "after_unknown", "expected"),
+    [
+        # a dynamic block entry computed at apply: the whole rule is one unknown leaf
+        ({"ingress": [None]}, {"ingress": [True]}, [(Severity.HIGH, Confidence.LOW)]),
+        # no inline rules at all: the list itself is the leaf
+        ({"ingress": None}, {}, []),
+    ],
+    ids=["entry-unknown", "null"],
+)
+def test_ingress_leaves_of_odd_shape(
+    after: dict[str, object],
+    after_unknown: dict[str, object],
+    expected: list[tuple[Severity, Confidence]],
+) -> None:
+    raw = resource_change(
+        "aws_security_group.app",
+        before={"ingress": []},
+        after=after,
+        after_unknown=after_unknown,
+    )
+    found = security_group.evaluate(context(raw, configuration=configuration(raw, "ingress")))
+    assert [(finding.severity, finding.confidence) for finding in found] == expected

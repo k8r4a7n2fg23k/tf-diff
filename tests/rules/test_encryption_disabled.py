@@ -64,10 +64,24 @@ def test_other_enabled_flags_are_not_encryption() -> None:
     assert list(encryption.evaluate(context(raw))) == []
 
 
-def test_a_tag_named_like_the_switch_is_not_the_switch() -> None:
-    raw = resource_change(
-        "aws_ebs_volume.data",
-        before={"encrypted": True, "tags": {"encrypted": "true"}},
-        after={"encrypted": True, "tags": {"encrypted": "false"}},
-    )
+def _volume(tag: str) -> dict[str, object]:
+    return {"encrypted": True, "tags": {"encrypted": tag}}
+
+
+@pytest.mark.parametrize(
+    ("address", "before", "after"),
+    [
+        ("aws_ebs_volume.data", _volume("true"), _volume("false")),
+        (
+            "aws_instance.web",
+            {"root_block_device": [_volume("true")]},
+            {"root_block_device": [_volume("false")]},
+        ),
+    ],
+    ids=["top-level", "nested"],
+)
+def test_a_tag_named_like_the_switch_is_not_the_switch(
+    address: str, before: dict[str, object], after: dict[str, object]
+) -> None:
+    raw = resource_change(address, before=before, after=after)
     assert list(encryption.evaluate(context(raw))) == []
