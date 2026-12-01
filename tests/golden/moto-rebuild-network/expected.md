@@ -8,7 +8,7 @@
 |---|---|
 | critical | 0 |
 | high | 3 |
-| medium | 6 |
+| medium | 3 |
 | low | 0 |
 | info | 0 |
 
@@ -20,11 +20,8 @@
 | **HIGH** | `module.compute.aws_lb.web` | Redundancy may drop (`remove-redundancy`) | low |
 | **HIGH** | `module.data.aws_db_subnet_group.main` | Redundancy may drop (`remove-redundancy`) | low |
 | **MEDIUM** | `module.network.aws_subnet.private["eu-west-1a"]` | Resource replaced (`replace-resource`) | high |
-| **MEDIUM** | `module.network.aws_subnet.private["eu-west-1a"]` | Wide blast radius (`wide-blast-radius`) | high |
 | **MEDIUM** | `module.network.aws_subnet.private["eu-west-1b"]` | Resource replaced (`replace-resource`) | high |
-| **MEDIUM** | `module.network.aws_subnet.private["eu-west-1b"]` | Wide blast radius (`wide-blast-radius`) | high |
 | **MEDIUM** | `module.network.aws_subnet.private["eu-west-1c"]` | Resource replaced (`replace-resource`) | high |
-| **MEDIUM** | `module.network.aws_subnet.private["eu-west-1c"]` | Wide blast radius (`wide-blast-radius`) | high |
 
 <details><summary><code>module.compute.aws_autoscaling_group.web</code>: update, score 50/100</summary>
 
@@ -62,6 +59,7 @@
 - environment: production
 - dependents: 1 direct, 2 indirect
 - subnet\_ids: 3 -&gt; (known after apply)
+- type: aws\_db\_subnet\_group is not in the catalog
 
 </details>
 
@@ -79,12 +77,6 @@
 - order: destroy before create: unavailable until the new one is up
 - cidr\_block: "10.20.0.0/24" -&gt; "10.20.0.0/22"
 
-**Wide blast radius** (`wide-blast-radius`): 5 resources depend on it (threshold 5)
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 3 direct, 2 indirect
-- affected: module.compute.aws\_autoscaling\_group.web, module.compute.aws\_lb.web, module.data.aws\_db\_subnet\_group.main, module.compute.aws\_launch\_template.web, module.data.aws\_db\_instance.orders
-
 </details>
 
 <details><summary><code>module.network.aws_subnet.private[&quot;eu-west-1b&quot;]</code>: replace, score 65/100</summary>
@@ -101,12 +93,6 @@
 - order: destroy before create: unavailable until the new one is up
 - cidr\_block: "10.20.1.0/24" -&gt; "10.20.4.0/22"
 
-**Wide blast radius** (`wide-blast-radius`): 5 resources depend on it (threshold 5)
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 3 direct, 2 indirect
-- affected: module.compute.aws\_autoscaling\_group.web, module.compute.aws\_lb.web, module.data.aws\_db\_subnet\_group.main, module.compute.aws\_launch\_template.web, module.data.aws\_db\_instance.orders
-
 </details>
 
 <details><summary><code>module.network.aws_subnet.private[&quot;eu-west-1c&quot;]</code>: replace, score 65/100</summary>
@@ -122,12 +108,6 @@
 - dependents: 3 direct, 2 indirect
 - order: destroy before create: unavailable until the new one is up
 - cidr\_block: "10.20.2.0/24" -&gt; "10.20.8.0/22"
-
-**Wide blast radius** (`wide-blast-radius`): 5 resources depend on it (threshold 5)
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 3 direct, 2 indirect
-- affected: module.compute.aws\_autoscaling\_group.web, module.compute.aws\_lb.web, module.data.aws\_db\_subnet\_group.main, module.compute.aws\_launch\_template.web, module.data.aws\_db\_instance.orders
 
 </details>
 

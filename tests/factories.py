@@ -5,13 +5,15 @@ from pathlib import Path
 from typing import TypeAlias
 
 from tfdiff.analysis.diff import diff
+from tfdiff.analysis.engine import analyze
 from tfdiff.model.findings import Finding
 from tfdiff.model.graph import BlastRadius
-from tfdiff.model.plan import Change
+from tfdiff.model.plan import Change, config_address
+from tfdiff.model.report import Report
 from tfdiff.model.settings import Settings
-from tfdiff.rules.rule import Context
+from tfdiff.rules.registry import entry_for
+from tfdiff.rules.rule import Context, Situation
 from tfdiff.terraform.parser import parse
-from tfdiff.terraform.references import config_address
 
 ROOT = Path(__file__).parent
 GOLDEN = ROOT / "golden"
@@ -84,8 +86,11 @@ def plan_text(*changes: Raw, configuration: object = None, **extra: object) -> s
     return json.dumps(document)
 
 
-def configuration(raw: Raw, *attributes: str) -> Raw:
-    """Root-module configuration that sets exactly `attributes` on the resource in `raw`."""
+def configuration(raw: Raw, *attributes: str, expressions: Raw | None = None) -> Raw:
+    """Root-module configuration that sets exactly `attributes` on the resource in `raw`.
+
+    `expressions` replaces them with a tree as Terraform writes it, for nested blocks.
+    """
     prefix = "data." if raw["mode"] == "data" else ""
     kind, name = _type_and_name(str(raw["address"]))
     resource: Raw = {
@@ -93,7 +98,9 @@ def configuration(raw: Raw, *attributes: str) -> Raw:
         "mode": raw["mode"],
         "type": kind,
         "name": name,
-        "expressions": {name: {"constant_value": None} for name in attributes},
+        "expressions": expressions
+        if expressions is not None
+        else {name: {"constant_value": None} for name in attributes},
     }
     return {"root_module": {"resources": [resource]}}
 
@@ -108,14 +115,16 @@ def one(raw: Raw, configuration: Raw | None = None) -> Change:
     return change
 
 
-def context(
+def context(  # noqa: PLR0913  - one keyword per part of a Context
     raw: Raw,
     *,
     environment: str | None = None,
     blast: BlastRadius = NO_BLAST,
     settings: Settings | None = None,
     configuration: Raw | None = None,
+    situation: Situation | None = None,
 ) -> Context:
+    """Context of one change on its own; what other changes do comes from `situation`."""
     change = one(raw, configuration)
     return Context(
         change=change,
@@ -123,4 +132,19 @@ def context(
         environment=environment,
         blast=blast,
         settings=settings or Settings(),
+        entry=entry_for(change.resource.type),
+        situation=situation or Situation(),
     )
+
+
+def report(*changes: Raw, environment: str | None = "production", **extra: object) -> Report:
+    """Run the whole engine on a plan of `changes`: waves, re-keys and owners included."""
+    return analyze(parse(plan_text(*changes, **extra)), Settings(environment=environment))
+
+
+def verdicts(found: Report) -> list[tuple[str, str, str, str]]:
+    """(rule, severity, confidence, address) of every finding, duplicates kept."""
+    return [
+        (finding.rule, finding.severity, finding.confidence, finding.address)
+        for finding in found.findings
+    ]

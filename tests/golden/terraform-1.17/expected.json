@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.6.1",
-    "rules_version": "2"
+    "rules_version": "3"
   },
   "plan": {
     "format_version": "1.2",
@@ -21,9 +21,9 @@
       "replace": 1
     },
     "risk": {
-      "critical": 4,
-      "high": 0,
-      "medium": 3,
+      "critical": 0,
+      "high": 3,
+      "medium": 1,
       "low": 0,
       "info": 1
     }
@@ -32,10 +32,10 @@
   "findings": [
     {
       "rule": "destroy-production-resource",
-      "severity": "critical",
+      "severity": "high",
       "resource": "module.app.terraform_data.worker[1]",
       "title": "Production resource destroyed",
-      "reason": "terraform_data is deleted in a production environment",
+      "reason": "2 of 3 instances of terraform_data are deleted",
       "confidence": "high",
       "evidence": [
         {
@@ -58,36 +58,10 @@
     },
     {
       "rule": "destroy-production-resource",
-      "severity": "critical",
-      "resource": "module.app.terraform_data.worker[2]",
-      "title": "Production resource destroyed",
-      "reason": "terraform_data is deleted in a production environment",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "DELETE"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "terraform reason",
-          "text": "delete_because_count_index"
-        }
-      ]
-    },
-    {
-      "rule": "destroy-production-resource",
-      "severity": "critical",
+      "severity": "high",
       "resource": "module.network.terraform_data.subnet[\"zone-c\"]",
       "title": "Production resource destroyed",
-      "reason": "terraform_data is deleted in a production environment",
+      "reason": "1 of 3 instances of terraform_data are deleted",
       "confidence": "high",
       "evidence": [
         {
@@ -110,7 +84,7 @@
     },
     {
       "rule": "destroy-production-resource",
-      "severity": "critical",
+      "severity": "high",
       "resource": "terraform_data.cache[0]",
       "title": "Production resource destroyed",
       "reason": "terraform_data is deleted in a production environment",
@@ -161,58 +135,6 @@
         {
           "label": "triggers_replace",
           "text": "\"gp2\" -> \"gp3\""
-        }
-      ]
-    },
-    {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "module.database.terraform_data.primary",
-      "title": "Wide blast radius",
-      "reason": "6 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "4 direct, 2 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "module.app.terraform_data.api, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2], module.app.terraform_data.autoscaler, module.app.terraform_data.deployment"
-        }
-      ]
-    },
-    {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "module.network.terraform_data.subnet[\"zone-c\"]",
-      "title": "Wide blast radius",
-      "reason": "7 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "DELETE"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "1 direct, 6 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "module.database.terraform_data.primary, module.app.terraform_data.api, module.app.terraform_data.autoscaler, module.app.terraform_data.deployment, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2]"
         }
       ]
     },
@@ -430,10 +352,10 @@
         "indirect": []
       },
       "score": {
-        "value": 85,
+        "value": 65,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (destroy-production-resource)",
+          "+40 high finding (destroy-production-resource)",
           "+15 delete: the old object is destroyed",
           "+10 production"
         ]
@@ -464,18 +386,8 @@
         "direct": [],
         "indirect": []
       },
-      "score": {
-        "value": 85,
-        "confidence": "high",
-        "factors": [
-          "+60 critical finding (destroy-production-resource)",
-          "+15 delete: the old object is destroyed",
-          "+10 production"
-        ]
-      },
-      "findings": [
-        "destroy-production-resource"
-      ]
+      "score": null,
+      "findings": []
     },
     {
       "address": "module.database.terraform_data.primary",
@@ -630,7 +542,6 @@
       },
       "findings": [
         "replace-resource",
-        "wide-blast-radius",
         "sensitive-value-changed"
       ]
     },
@@ -666,18 +577,17 @@
         ]
       },
       "score": {
-        "value": 100,
+        "value": 80,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (destroy-production-resource)",
+          "+40 high finding (destroy-production-resource)",
           "+15 delete: the old object is destroyed",
           "+10 production",
           "+15 7 dependent resource(s)"
         ]
       },
       "findings": [
-        "destroy-production-resource",
-        "wide-blast-radius"
+        "destroy-production-resource"
       ]
     },
     {
@@ -703,10 +613,10 @@
         "indirect": []
       },
       "score": {
-        "value": 85,
+        "value": 65,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (destroy-production-resource)",
+          "+40 high finding (destroy-production-resource)",
           "+15 delete: the old object is destroyed",
           "+10 production"
         ]

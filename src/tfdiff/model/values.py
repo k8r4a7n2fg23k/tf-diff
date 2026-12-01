@@ -28,6 +28,8 @@ class Sensitive:
     """Redacted by the parser. Whether the value changed is all that survives of it."""
 
     is_changed: bool
+    # marked by the provider or the configuration; False when only its name looks secret
+    is_masked: bool
 
 
 Value: TypeAlias = Known | Unknown | Null | Sensitive

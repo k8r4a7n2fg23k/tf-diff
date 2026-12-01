@@ -21,9 +21,9 @@ def test_sensitive_change_is_reported_without_value(
         after_sensitive={"master": [{"pass": True}]},
     )
     found = list(sensitive.evaluate(context(raw)))
-    assert [(finding.severity, finding.evidence[-1].text) for finding in found] == (
-        [(Severity.INFO, "master[0].pass")] if fires else []
-    )
+    assert [
+        (finding.severity, finding.confidence, finding.evidence[-1].text) for finding in found
+    ] == ([(Severity.INFO, Confidence.HIGH, "master[0].pass")] if fires else [])
     assert "CANARY" not in repr(found)
 
 
@@ -47,7 +47,8 @@ def test_only_configured_secrets_are_reported() -> None:
         after_unknown={"master_user_secret": True},
     )
     (found,) = sensitive.evaluate(context(raw, configuration=configuration(raw, "password")))
-    assert found.evidence[-1].text == "password"
+    # hidden by its name only, the provider does not mask it: maybe not a secret at all
+    assert (found.confidence, found.evidence[-1].text) == (Confidence.LOW, "password")
 
 
 def test_secret_unknown_until_apply_is_low_confidence() -> None:

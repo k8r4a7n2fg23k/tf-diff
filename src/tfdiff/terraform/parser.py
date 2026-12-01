@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from tfdiff.model.errors import SHOWN_ERRORS, CompatibilityError, InputError
 from tfdiff.model.graph import build
-from tfdiff.model.plan import QUIET, Action, Change, Plan, Resource
+from tfdiff.model.plan import QUIET, Action, Change, Configured, Plan, Resource, config_address
 from tfdiff.model.text import shortlist
 from tfdiff.model.values import (
     Attributes,
@@ -26,7 +26,7 @@ from tfdiff.model.values import (
     same,
     show_path,
 )
-from tfdiff.terraform.references import MAX_NESTING, Configuration, config_address, read
+from tfdiff.terraform.references import MAX_NESTING, Configuration, read
 
 MAX_SIZE = 512 * 1024 * 1024
 # `terraform plan -out` writes a zip archive
@@ -305,7 +305,7 @@ def _check_unique(changes: tuple[Change, ...]) -> None:
             raise InputError(f"{current.label}: listed twice in resource_changes")
 
 
-def _change(raw: RawResourceChange, declared: dict[str, frozenset[str]]) -> Change:
+def _change(raw: RawResourceChange, declared: dict[str, Configured]) -> Change:
     actions = tuple(raw.change.actions)
     if actions not in ACTIONS:
         raise CompatibilityError(f"{raw.address}: unsupported action list {list(actions)}")
@@ -405,7 +405,13 @@ def _flatten(  # noqa: PLR0913, PLR0917  - the value and its three masks walk in
     if sensitive is True or _is_secret(path):
         # only the comparison survives, the value itself stops here; one still to be computed
         # is pending, not changed
-        yield path, Unknown() if _has_unknown(unknown) else Sensitive(_differs(value, other))
+        masked = sensitive is True or sensitive == SHADOW
+        yield (
+            path,
+            Unknown()
+            if _has_unknown(unknown)
+            else Sensitive(_differs(value, other), is_masked=masked),
+        )
         return
     keys: list[str | int]
     if isinstance(value, dict) or isinstance(unknown, dict):
@@ -417,7 +423,12 @@ def _flatten(  # noqa: PLR0913, PLR0917  - the value and its three masks walk in
             yield path, Null()
         return
     else:
-        yield path, Sensitive(_differs(value, other)) if sensitive == SHADOW else Known(value)
+        yield (
+            path,
+            Sensitive(_differs(value, other), is_masked=True)
+            if sensitive == SHADOW
+            else Known(value),
+        )
         return
     for key in keys:
         yield from _flatten(

@@ -39,7 +39,11 @@ def test_nested_spread_is_named_by_its_full_path() -> None:
         after={"vpc_config": [{"subnet_ids": ["subnet-1"]}]},
     )
     (found,) = redundancy(context(raw))
-    assert found.reason == "vpc_config[0].subnet_ids drops from 2 entries to 1"
+    # aws_lambda_function is outside the catalog: the list is guessed by its name
+    assert (found.reason, found.confidence) == (
+        "vpc_config[0].subnet_ids drops from 2 entries to 1",
+        Confidence.LOW,
+    )
 
 
 def test_unknown_spread_is_low_confidence() -> None:
@@ -62,7 +66,7 @@ def test_multi_az_turned_off(before: object, after: object, fires: bool) -> None
         "aws_db_instance.main", before={"multi_az": before}, after={"multi_az": after}
     )
     assert [finding.title for finding in redundancy(context(raw))] == (
-        ["Multi-AZ disabled"] if fires else []
+        ["Redundancy disabled"] if fires else []
     )
 
 
@@ -81,7 +85,7 @@ def test_multi_az_after_other_changes() -> None:
         before={"allocated_storage": 100, "multi_az": True},
         after={"allocated_storage": 200, "multi_az": False},
     )
-    assert [finding.title for finding in redundancy(context(raw))] == ["Multi-AZ disabled"]
+    assert [finding.title for finding in redundancy(context(raw))] == ["Redundancy disabled"]
 
 
 @pytest.mark.parametrize(
@@ -135,3 +139,17 @@ def test_unchanged_sensitive_spread_does_not_stop_the_walk() -> None:
         after_sensitive={"availability_zones": True},
     )
     assert [finding.title for finding in redundancy(context(raw))] == ["Redundancy removed"]
+
+
+def test_a_failover_flag_outside_the_catalog_is_a_guess() -> None:
+    raw = resource_change(
+        "example_db.main",
+        before={"instance_class": "small", "multi_az": True},
+        after={"instance_class": "large", "multi_az": False},
+    )
+    (found,) = redundancy(context(raw))
+    assert (found.title, found.reason, found.confidence) == (
+        "Redundancy disabled",
+        "multi_az turns off",
+        Confidence.LOW,
+    )

@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.6.1",
-    "rules_version": "2"
+    "rules_version": "3"
   },
   "plan": {
     "format_version": "1.2",
@@ -23,7 +23,7 @@
     "risk": {
       "critical": 0,
       "high": 0,
-      "medium": 2,
+      "medium": 0,
       "low": 1,
       "info": 1
     }
@@ -32,58 +32,6 @@
     "no environment: nothing sets it and no resource has an environment tag (Environment, env), so production-only checks are off; set --environment"
   ],
   "findings": [
-    {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "module.database.terraform_data.primary",
-      "title": "Wide blast radius",
-      "reason": "6 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "4 direct, 2 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "module.app.terraform_data.api, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2], module.app.terraform_data.autoscaler, module.app.terraform_data.deployment"
-        }
-      ]
-    },
-    {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "module.network.terraform_data.subnet[\"zone-c\"]",
-      "title": "Wide blast radius",
-      "reason": "7 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "DELETE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "1 direct, 6 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "module.database.terraform_data.primary, module.app.terraform_data.api, module.app.terraform_data.autoscaler, module.app.terraform_data.deployment, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2]"
-        }
-      ]
-    },
     {
       "rule": "replace-resource",
       "severity": "low",
@@ -497,16 +445,15 @@
         ]
       },
       "score": {
-        "value": 55,
+        "value": 40,
         "confidence": "high",
         "factors": [
-          "+25 medium finding (wide-blast-radius)",
+          "+10 low finding (replace-resource)",
           "+15 replace: the old object is destroyed",
           "+15 6 dependent resource(s)"
         ]
       },
       "findings": [
-        "wide-blast-radius",
         "replace-resource",
         "sensitive-value-changed"
       ]
@@ -542,18 +489,8 @@
           "module.app.terraform_data.worker[2]"
         ]
       },
-      "score": {
-        "value": 55,
-        "confidence": "high",
-        "factors": [
-          "+25 medium finding (wide-blast-radius)",
-          "+15 delete: the old object is destroyed",
-          "+15 7 dependent resource(s)"
-        ]
-      },
-      "findings": [
-        "wide-blast-radius"
-      ]
+      "score": null,
+      "findings": []
     },
     {
       "address": "terraform_data.cache[0]",

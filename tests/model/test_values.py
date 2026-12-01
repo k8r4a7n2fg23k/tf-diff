@@ -4,7 +4,7 @@ from tfdiff.model.values import NULL, Known, Sensitive, Unknown, Value, indexes,
 
 
 @pytest.mark.parametrize(
-    "marker", [Unknown(), Sensitive(is_changed=True)], ids=["unknown", "sensitive"]
+    "marker", [Unknown(), Sensitive(is_changed=True, is_masked=True)], ids=["unknown", "sensitive"]
 )
 def test_marker_on_a_block_covers_every_path_below_it(marker: Value) -> None:
     # rules read pitr[0].enabled under a redacted or unknown block: hidden, not absent

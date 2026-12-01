@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from tfdiff.model.findings import Confidence, Evidence, Finding, Severity
 from tfdiff.model.plan import Action
 from tfdiff.model.values import NULL, Path, Unknown, flag, value_at
+from tfdiff.rules.catalog import Impact
 from tfdiff.rules.rule import Context, Rule, finding, transition
 
 ID = "s3-public-access-weakened"
@@ -20,15 +21,14 @@ def evaluate(context: Context) -> Iterator[Finding]:
     change = context.change
     if change.resource.type not in TYPES:
         return
-    # a deposed delete is create_before_destroy cleanup: the new block is already in place
-    if change.action is Action.DELETE and not change.deposed:
+    if change.action is Action.DELETE:
         # a block with every guard off protects nothing, so removing it weakens nothing
         on = [path for path in FLAGS if flag(value_at(change.before, path)) is True]
         if on:
             yield finding(
                 context,
                 ID,
-                Severity.HIGH,
+                context.rate(Impact.PROTECTION),
                 "S3 public access block removed",
                 f"deleting the block turns off {len(on)} public access guard(s)",
                 [
@@ -51,7 +51,7 @@ def evaluate(context: Context) -> Iterator[Finding]:
         yield finding(
             context,
             ID,
-            Severity.HIGH,
+            context.rate(Impact.PROTECTION),
             "S3 public access block weakened",
             f"{len(weakened)} public access guard(s) turn off",
             weakened,
@@ -60,7 +60,7 @@ def evaluate(context: Context) -> Iterator[Finding]:
         yield finding(
             context,
             ID,
-            Severity.HIGH,
+            context.rate(Impact.PROTECTION),
             "S3 public access block may weaken",
             f"{len(unknown)} public access guard(s) unknown until apply",
             unknown,

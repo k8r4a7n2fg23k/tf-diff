@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.6.1",
-    "rules_version": "2"
+    "rules_version": "3"
   },
   "plan": {
     "format_version": "1.2",
@@ -22,7 +22,7 @@
       "replace": 1
     },
     "risk": {
-      "critical": 5,
+      "critical": 3,
       "high": 1,
       "medium": 0,
       "low": 0,
@@ -34,37 +34,11 @@
   ],
   "findings": [
     {
-      "rule": "destroy-production-resource",
-      "severity": "critical",
-      "resource": "aws_s3_bucket.audit_logs",
-      "title": "Production resource destroyed",
-      "reason": "aws_s3_bucket is deleted in a production environment",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "DELETE"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "terraform reason",
-          "text": "delete_because_no_resource_config"
-        }
-      ]
-    },
-    {
       "rule": "stateful-data-loss",
       "severity": "critical",
       "resource": "aws_s3_bucket.audit_logs",
       "title": "Data store deleted",
-      "reason": "aws_s3_bucket holds data; it is removed, existing data is lost",
+      "reason": "aws_s3_bucket holds data; it is removed, existing data cannot be recovered",
       "confidence": "high",
       "evidence": [
         {
@@ -138,32 +112,6 @@
       ]
     },
     {
-      "rule": "stateful-data-loss",
-      "severity": "critical",
-      "resource": "module.database.aws_db_instance.primary",
-      "title": "Data store replaced",
-      "reason": "aws_db_instance holds data; storage_type forces a new one, existing data is lost",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "3 direct, 1 indirect"
-        },
-        {
-          "label": "storage_type",
-          "text": "\"gp2\" -> \"io2\""
-        }
-      ]
-    },
-    {
       "rule": "remove-redundancy",
       "severity": "high",
       "resource": "aws_autoscaling_group.web",
@@ -219,11 +167,41 @@
   "suppressed": [
     {
       "finding": {
+        "rule": "stateful-data-loss",
+        "severity": "critical",
+        "resource": "module.database.aws_db_instance.primary",
+        "title": "Data store replaced",
+        "reason": "aws_db_instance holds data; storage_type forces a new one, existing data cannot be recovered",
+        "confidence": "high",
+        "evidence": [
+          {
+            "label": "action",
+            "text": "REPLACE (delete, create)"
+          },
+          {
+            "label": "environment",
+            "text": "production"
+          },
+          {
+            "label": "dependents",
+            "text": "3 direct, 1 indirect"
+          },
+          {
+            "label": "storage_type",
+            "text": "\"gp2\" -> \"io2\""
+          }
+        ]
+      },
+      "reason": "blue/green cutover, approved in CHG-1234",
+      "until": "2027-03-01"
+    },
+    {
+      "finding": {
         "rule": "reduce-capacity",
         "severity": "high",
         "resource": "module.api.aws_ecs_service.api",
         "title": "Capacity reduced",
-        "reason": "desired_count drops by 67% (threshold 30%)",
+        "reason": "desired_count drops from 6 to 2, by 67% (threshold 30%)",
         "confidence": "high",
         "evidence": [
           {
@@ -246,40 +224,6 @@
       },
       "reason": "scaled down for the holiday freeze",
       "until": null
-    },
-    {
-      "finding": {
-        "rule": "replace-resource",
-        "severity": "medium",
-        "resource": "module.database.aws_db_instance.primary",
-        "title": "Resource replaced",
-        "reason": "storage_type cannot be updated in place",
-        "confidence": "high",
-        "evidence": [
-          {
-            "label": "action",
-            "text": "REPLACE (delete, create)"
-          },
-          {
-            "label": "environment",
-            "text": "production"
-          },
-          {
-            "label": "dependents",
-            "text": "3 direct, 1 indirect"
-          },
-          {
-            "label": "order",
-            "text": "destroy before create: unavailable until the new one is up"
-          },
-          {
-            "label": "storage_type",
-            "text": "\"gp2\" -> \"io2\""
-          }
-        ]
-      },
-      "reason": "blue/green cutover, approved in CHG-1234",
-      "until": "2027-03-01"
     }
   ],
   "changes": [
@@ -431,13 +375,12 @@
         "value": 85,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (destroy-production-resource)",
+          "+60 critical finding (stateful-data-loss)",
           "+15 delete: the old object is destroyed",
           "+10 production"
         ]
       },
       "findings": [
-        "destroy-production-resource",
         "stateful-data-loss"
       ]
     },
@@ -730,17 +673,16 @@
         ]
       },
       "score": {
-        "value": 97,
+        "value": 37,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (stateful-data-loss)",
+          "+0 info finding (sensitive-value-changed)",
           "+15 replace: the old object is destroyed",
           "+10 production",
           "+12 4 dependent resource(s)"
         ]
       },
       "findings": [
-        "stateful-data-loss",
         "sensitive-value-changed"
       ]
     },

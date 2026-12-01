@@ -13,7 +13,7 @@
               "id": "backup-disabled",
               "name": "backup-disabled",
               "shortDescription": {
-                "text": "Backup retention, final snapshot or point-in-time recovery is turned off"
+                "text": "Backup retention, final snapshot, point-in-time recovery, versioning or a backup plan is turned off or removed"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -30,13 +30,13 @@
               "id": "destroy-production-resource",
               "name": "destroy-production-resource",
               "shortDescription": {
-                "text": "Resource deleted in production"
+                "text": "Resource deleted in production (data stores and settings have their own rules)"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -47,13 +47,30 @@
               "id": "encryption-disabled",
               "name": "encryption-disabled",
               "shortDescription": {
-                "text": "Encryption flag goes from true to false"
+                "text": "Encryption is turned off, or a key is disabled; moving to the provider's key is low"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
+                "tags": [
+                  "terraform",
+                  "infrastructure"
+                ]
+              }
+            },
+            {
+              "id": "logging-disabled",
+              "name": "logging-disabled",
+              "shortDescription": {
+                "text": "Flow logs, access logs or an alarm is removed"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -64,7 +81,7 @@
               "id": "public-database",
               "name": "public-database",
               "shortDescription": {
-                "text": "RDS instance becomes publicly accessible"
+                "text": "Database becomes publicly accessible"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -81,7 +98,7 @@
               "id": "reduce-capacity",
               "name": "reduce-capacity",
               "shortDescription": {
-                "text": "Capacity attribute drops by the threshold percent or more"
+                "text": "Capacity drops by the threshold percent or more"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -98,7 +115,7 @@
               "id": "remove-redundancy",
               "name": "remove-redundancy",
               "shortDescription": {
-                "text": "Zone or subnet spread falls to one, or Multi-AZ is turned off"
+                "text": "Zone or subnet spread falls to one, or a failover setting is turned off"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -115,7 +132,7 @@
               "id": "replace-resource",
               "name": "replace-resource",
               "shortDescription": {
-                "text": "Resource is destroyed and recreated (medium in production, low elsewhere)"
+                "text": "Resource is destroyed and recreated: medium in production with downtime, low without"
               },
               "defaultConfiguration": {
                 "level": "warning"
@@ -132,7 +149,7 @@
               "id": "stateful-data-loss",
               "name": "stateful-data-loss",
               "shortDescription": {
-                "text": "Data store is deleted or replaced: critical in production, high elsewhere; one step lower when a final snapshot or deletion guard keeps the data"
+                "text": "Data store or records deleted or replaced: critical in production for data, one step lower when a guard keeps it"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -200,13 +217,13 @@
               "id": "wide-blast-radius",
               "name": "wide-blast-radius",
               "shortDescription": {
-                "text": "Destroyed or replaced resource has many dependents"
+                "text": "A replacement rebuilds many other resources with it"
               },
               "defaultConfiguration": {
-                "level": "warning"
+                "level": "error"
               },
               "properties": {
-                "security-severity": "5.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -219,10 +236,10 @@
       "results": [
         {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "aws_db_instance.engine_swap: Data store replaced. aws_db_instance holds data; engine, storage.type forces a new one, existing data is lost"
+            "text": "aws_db_instance.engine_swap: Data store replaced. aws_db_instance holds data; engine, storage.type forces a new one, existing data cannot be recovered"
           },
           "locations": [
             {
@@ -258,7 +275,7 @@
         },
         {
           "ruleId": "public-database",
-          "ruleIndex": 3,
+          "ruleIndex": 4,
           "level": "error",
           "message": {
             "text": "aws_db_instance.exposed: Database becomes publicly accessible. publicly_accessible turns on: the endpoint resolves to a public IP"
@@ -296,86 +313,8 @@
           }
         },
         {
-          "ruleId": "encryption-disabled",
-          "ruleIndex": 2,
-          "level": "error",
-          "message": {
-            "text": "aws_ebs_volume.plain: Encryption disabled. encrypted turns off"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_ebs_volume.plain",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "f203325319a8a89c0c3f0c58c3a32bb7f3e6cabd2aa800312c9670c7870c0867"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "encrypted: true -> false"
-            ]
-          }
-        },
-        {
-          "ruleId": "encryption-disabled",
-          "ruleIndex": 2,
-          "level": "error",
-          "message": {
-            "text": "aws_efs_file_system.pending: Encryption may be disabled. encrypted is unknown until apply"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_efs_file_system.pending",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "6bb82abb8e24b4d3a250fb8d58a736e922290cd71b4fd1d206c39ea91adc3d21"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "low",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "encrypted: true -> (known after apply)"
-            ]
-          }
-        },
-        {
           "ruleId": "public-database",
-          "ruleIndex": 3,
+          "ruleIndex": 4,
           "level": "error",
           "message": {
             "text": "aws_rds_cluster_instance.pending_exposure: Database may become public. publicly_accessible is unknown until apply"
@@ -413,50 +352,11 @@
           }
         },
         {
-          "ruleId": "destroy-production-resource",
-          "ruleIndex": 1,
-          "level": "error",
-          "message": {
-            "text": "aws_s3_bucket.archive: Production resource destroyed. aws_s3_bucket is deleted in a production environment"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_s3_bucket.archive",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "5488f3cf64e8af7c7072b234573e9be1b90aa686457477cc846ea0d24eabd151"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "high",
-            "evidence": [
-              "action: DELETE",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "terraform reason: delete_because_no_resource_config"
-            ]
-          }
-        },
-        {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "aws_s3_bucket.archive: Data store deleted. aws_s3_bucket holds data; it is removed, existing data is lost"
+            "text": "aws_s3_bucket.archive: Data store deleted. aws_s3_bucket holds data; it is removed, existing data cannot be recovered"
           },
           "locations": [
             {
@@ -491,49 +391,11 @@
           }
         },
         {
-          "ruleId": "destroy-production-resource",
-          "ruleIndex": 1,
-          "level": "error",
-          "message": {
-            "text": "aws_s3_bucket.unexplained_delete: Production resource destroyed. aws_s3_bucket is deleted in a production environment"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_s3_bucket.unexplained_delete",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "6534fb40c803f98736ff0feae413306905cccbe71b46022878d4f95b2fa1037d"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "high",
-            "evidence": [
-              "action: DELETE",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect"
-            ]
-          }
-        },
-        {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "aws_s3_bucket.unexplained_delete: Data store deleted. aws_s3_bucket holds data; it is removed, existing data is lost"
+            "text": "aws_s3_bucket.unexplained_delete: Data store deleted. aws_s3_bucket holds data; it is removed, existing data cannot be recovered"
           },
           "locations": [
             {
@@ -568,7 +430,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group.mixed_sources: Ingress opened to the internet. 1 ingress rule(s) newly open to ::/0"
@@ -607,7 +469,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group.mixed_sources: Ingress may open to the internet. 1 ingress rule(s) newly open to (known after apply)"
@@ -646,7 +508,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group.pending_cidr: Ingress may open to the internet. 1 ingress rule(s) newly open to (known after apply)"
@@ -685,7 +547,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group.web: Ingress opened to the internet. 2 ingress rule(s) newly open to 0.0.0.0/0, ::/0"
@@ -725,7 +587,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group_rule.everything: Ingress opened to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
@@ -764,7 +626,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group_rule.pending_port: Ingress may open to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
@@ -803,7 +665,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group_rule.pending_protocol: Ingress may open to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
@@ -842,7 +704,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_vpc_security_group_ingress_rule.postgres: Ingress opened to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
@@ -880,401 +742,11 @@
           }
         },
         {
-          "ruleId": "reduce-capacity",
-          "ruleIndex": 4,
-          "level": "error",
-          "message": {
-            "text": "aws_autoscaling_group.mixed_capacity: Capacity may drop. desired_capacity is unknown until apply"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_autoscaling_group.mixed_capacity",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "ab5c0ab2a01079b9d1a1507aa02d7e57b29e053bdba908edbe013c34410a4a92"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "low",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "desired_capacity: 4 -> (known after apply)"
-            ]
-          }
-        },
-        {
-          "ruleId": "reduce-capacity",
-          "ruleIndex": 4,
-          "level": "error",
-          "message": {
-            "text": "aws_autoscaling_group.mixed_capacity: Capacity reduced. min_size drops by 80% (threshold 30%)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_autoscaling_group.mixed_capacity",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "0fa1b833f326a0ed0da23837d3ffdbbb166af2fa511c13e1585e5d2458a4a7a6"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "min_size: 10 -> 2"
-            ]
-          }
-        },
-        {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "aws_autoscaling_group.one_zone: Redundancy removed. availability_zones drops from 3 entries to 1"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_autoscaling_group.one_zone",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "35a7f326f537254b4215a622b6f30b90c4c75a80f9996467cc53bef9194186f8"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "availability_zones: 3 -> 1"
-            ]
-          }
-        },
-        {
-          "ruleId": "reduce-capacity",
-          "ruleIndex": 4,
-          "level": "error",
-          "message": {
-            "text": "aws_autoscaling_group.pending_size: Capacity may drop. min_size is unknown until apply"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_autoscaling_group.pending_size",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "ab89c81984b94cb04263f6906b0d71f210c0efdff7ab7a5ab00cc3154a5778c9"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "low",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "min_size: 4 -> (known after apply)"
-            ]
-          }
-        },
-        {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "aws_autoscaling_group.second_list: Redundancy removed. subnet_ids drops from 2 entries to 1"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_autoscaling_group.second_list",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "6211f04e8cfdfefd0f53b8e96385a63d7918ca60c367b3dc12eed693ba8edeee"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "subnet_ids: 2 -> 1"
-            ]
-          }
-        },
-        {
-          "ruleId": "backup-disabled",
-          "ruleIndex": 0,
-          "level": "error",
-          "message": {
-            "text": "aws_db_instance.no_backups: Backups disabled. backup_retention_period removes the way back after data loss"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_db_instance.no_backups",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "247a9a9ce5edd3f413d4d23a3197e216de0cdb965b407881e3ce9f30ceb43150"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "backup_retention_period: 7 -> 0"
-            ]
-          }
-        },
-        {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "aws_db_instance.pending_az: Multi-AZ may be disabled. multi_az is unknown until apply"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_db_instance.pending_az",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "34e70e587b9727ce9dc7242add395748283ec5b75cb3404268a18742ef2d7acb"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "low",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "multi_az: true -> (known after apply)"
-            ]
-          }
-        },
-        {
-          "ruleId": "backup-disabled",
-          "ruleIndex": 0,
-          "level": "error",
-          "message": {
-            "text": "aws_db_instance.pending_backups: Backups may be disabled. backup_retention_period is unknown until apply"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_db_instance.pending_backups",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "a7f065c6e14f1f35b1847ea15eee9ae9e9826b7d4e91e2045852054979fe7a59"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "low",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "backup_retention_period: 7 -> (known after apply)"
-            ]
-          }
-        },
-        {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "aws_db_instance.single_az: Multi-AZ disabled. multi_az turns off"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_db_instance.single_az",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "baebddca74450ce8f650232424a75570b4fbc18bee5ef3dd9af31f94bbd376ed"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "multi_az: true -> false"
-            ]
-          }
-        },
-        {
-          "ruleId": "backup-disabled",
-          "ruleIndex": 0,
-          "level": "error",
-          "message": {
-            "text": "aws_dynamodb_table.no_pitr: Backups disabled. point_in_time_recovery[0].enabled removes the way back after data loss"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_dynamodb_table.no_pitr",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "126b52b4f1887c936ffbf57faa656d78c19aedaaa47d26c6076e65cc4beb29dd"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "point_in_time_recovery[0].enabled: true -> false"
-            ]
-          }
-        },
-        {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "aws_dynamodb_table.tainted: Data store replaced. aws_dynamodb_table holds data; Terraform plans a new one, existing data is lost"
+            "text": "aws_dynamodb_table.tainted: Data store replaced. aws_dynamodb_table holds data; Terraform plans a new one, existing data cannot be recovered"
           },
           "locations": [
             {
@@ -1309,10 +781,10 @@
         },
         {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "aws_ebs_volume.data: Data store replaced. aws_ebs_volume holds data; size forces a new one, existing data is lost"
+            "text": "aws_ebs_volume.data: Data store replaced. aws_ebs_volume holds data; size forces a new one, existing data cannot be recovered"
           },
           "locations": [
             {
@@ -1347,11 +819,11 @@
           }
         },
         {
-          "ruleId": "reduce-capacity",
-          "ruleIndex": 4,
+          "ruleId": "encryption-disabled",
+          "ruleIndex": 2,
           "level": "error",
           "message": {
-            "text": "aws_ecs_service.shrink: Capacity reduced. desired_count drops by 70% (threshold 30%)"
+            "text": "aws_ebs_volume.plain: Encryption disabled. encrypted: data is no longer encrypted"
           },
           "locations": [
             {
@@ -1365,149 +837,188 @@
               },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "aws_ecs_service.shrink",
+                  "fullyQualifiedName": "aws_ebs_volume.plain",
                   "kind": "resource"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v2": "8736c5666ad0fc576c4786770ec7441b10bb2b32c376ca5badf8da6fb92a4077"
+            "tfdiffFinding/v2": "f203325319a8a89c0c3f0c58c3a32bb7f3e6cabd2aa800312c9670c7870c0867"
           },
           "properties": {
             "severity": "high",
             "confidence": "high",
             "evidence": [
               "action: UPDATE",
-              "environment: staging",
+              "environment: production",
               "dependents: 0 direct, 0 indirect",
-              "desired_count: 10 -> 3"
-            ]
-          }
-        },
-        {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "aws_eks_node_group.pending_subnets: Redundancy may drop. subnet_ids spans 2 entries now and is unknown until apply"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_eks_node_group.pending_subnets",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "1599f119ff9b2b5c750452f6a10488099c805824900c07f3006cf8b0f0a71cd1"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "low",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "subnet_ids: 2 -> (known after apply)"
-            ]
-          }
-        },
-        {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "aws_eks_node_group.unknown_then_drop: Redundancy may drop. availability_zones spans 2 entries now and is unknown until apply"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_eks_node_group.unknown_then_drop",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "367f0010a927c8398abfd2bf3a8d21b1516ff7a8e4708d98138a8ada0c4e309e"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "low",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "availability_zones: 2 -> (known after apply)"
-            ]
-          }
-        },
-        {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "aws_eks_node_group.unknown_then_drop: Redundancy removed. subnet_ids drops from 2 entries to 1"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_eks_node_group.unknown_then_drop",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "8db08c2a8f835b31736daac0f49a52cd002c9cf7af66bd4d541a2b04d9719a01"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "subnet_ids: 2 -> 1"
+              "encrypted: true -> false"
             ]
           }
         },
         {
           "ruleId": "backup-disabled",
           "ruleIndex": 0,
-          "level": "error",
+          "level": "warning",
           "message": {
-            "text": "aws_rds_cluster.no_snapshot: Backups disabled. skip_final_snapshot removes the way back after data loss"
+            "text": "aws_db_instance.no_backups: Backups disabled. backup_retention_period: removes the way back after data loss"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_db_instance.no_backups",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "247a9a9ce5edd3f413d4d23a3197e216de0cdb965b407881e3ce9f30ceb43150"
+          },
+          "properties": {
+            "severity": "medium",
+            "confidence": "high",
+            "evidence": [
+              "action: UPDATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "backup_retention_period: 7 -> 0"
+            ]
+          }
+        },
+        {
+          "ruleId": "backup-disabled",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "aws_db_instance.pending_backups: Backups may be disabled. backup_retention_period unknown until apply"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_db_instance.pending_backups",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "a7f065c6e14f1f35b1847ea15eee9ae9e9826b7d4e91e2045852054979fe7a59"
+          },
+          "properties": {
+            "severity": "medium",
+            "confidence": "low",
+            "evidence": [
+              "action: UPDATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "backup_retention_period: 7 -> (known after apply)"
+            ]
+          }
+        },
+        {
+          "ruleId": "backup-disabled",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "aws_dynamodb_table.no_pitr: Backups disabled. point_in_time_recovery[0].enabled: point-in-time recovery turns off"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_dynamodb_table.no_pitr",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "126b52b4f1887c936ffbf57faa656d78c19aedaaa47d26c6076e65cc4beb29dd"
+          },
+          "properties": {
+            "severity": "medium",
+            "confidence": "high",
+            "evidence": [
+              "action: UPDATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "point_in_time_recovery[0].enabled: true -> false"
+            ]
+          }
+        },
+        {
+          "ruleId": "encryption-disabled",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "aws_efs_file_system.pending: Encryption may be disabled. encrypted unknown until apply"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_efs_file_system.pending",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "6bb82abb8e24b4d3a250fb8d58a736e922290cd71b4fd1d206c39ea91adc3d21"
+          },
+          "properties": {
+            "severity": "medium",
+            "confidence": "low",
+            "evidence": [
+              "action: UPDATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "encrypted: true -> (known after apply)"
+            ]
+          }
+        },
+        {
+          "ruleId": "backup-disabled",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "aws_rds_cluster.no_snapshot: Backups disabled. skip_final_snapshot: a delete would take no final snapshot"
           },
           "locations": [
             {
@@ -1531,7 +1042,7 @@
             "tfdiffFinding/v2": "42d94e5bf4f1f5d3cfdc7b2f10e1cc35c1c59e427ceaeb04149d7b68f5301a87"
           },
           "properties": {
-            "severity": "high",
+            "severity": "medium",
             "confidence": "high",
             "evidence": [
               "action: UPDATE",
@@ -1543,8 +1054,8 @@
         },
         {
           "ruleId": "s3-public-access-weakened",
-          "ruleIndex": 8,
-          "level": "error",
+          "ruleIndex": 9,
+          "level": "warning",
           "message": {
             "text": "aws_s3_account_public_access_block.pending: S3 public access block may weaken. 1 public access guard(s) unknown until apply"
           },
@@ -1570,7 +1081,7 @@
             "tfdiffFinding/v2": "95862c1d4b7b8ffe312cf6bbb8d497298e76b3795c0ce23fd4736ce6105ea298"
           },
           "properties": {
-            "severity": "high",
+            "severity": "medium",
             "confidence": "low",
             "evidence": [
               "action: UPDATE",
@@ -1582,8 +1093,8 @@
         },
         {
           "ruleId": "s3-public-access-weakened",
-          "ruleIndex": 8,
-          "level": "error",
+          "ruleIndex": 9,
+          "level": "warning",
           "message": {
             "text": "aws_s3_bucket_public_access_block.flag_off: S3 public access block weakened. 1 public access guard(s) turn off"
           },
@@ -1609,7 +1120,7 @@
             "tfdiffFinding/v2": "c839e215254a58a744ab666756e69ca0cdf7097c99f21507b88b0324325d782b"
           },
           "properties": {
-            "severity": "high",
+            "severity": "medium",
             "confidence": "high",
             "evidence": [
               "action: UPDATE",
@@ -1621,8 +1132,8 @@
         },
         {
           "ruleId": "s3-public-access-weakened",
-          "ruleIndex": 8,
-          "level": "error",
+          "ruleIndex": 9,
+          "level": "warning",
           "message": {
             "text": "aws_s3_bucket_public_access_block.removed: S3 public access block removed. deleting the block turns off 1 public access guard(s)"
           },
@@ -1648,7 +1159,7 @@
             "tfdiffFinding/v2": "45b3f80888c736dd844544c27c687caeff419d8c6f25994804c1393f5095734d"
           },
           "properties": {
-            "severity": "high",
+            "severity": "medium",
             "confidence": "high",
             "evidence": [
               "action: DELETE",
@@ -1660,11 +1171,11 @@
           }
         },
         {
-          "ruleId": "replace-resource",
-          "ruleIndex": 6,
-          "level": "warning",
+          "ruleId": "reduce-capacity",
+          "ruleIndex": 5,
+          "level": "note",
           "message": {
-            "text": "aws_db_instance.engine_swap: Resource replaced. engine, storage.type cannot be updated in place"
+            "text": "aws_autoscaling_group.mixed_capacity: Capacity may drop. desired_capacity is unknown until apply"
           },
           "locations": [
             {
@@ -1678,72 +1189,32 @@
               },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "aws_db_instance.engine_swap",
+                  "fullyQualifiedName": "aws_autoscaling_group.mixed_capacity",
                   "kind": "resource"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v2": "33943c7b0a0c0bea05192287672b882c06729179af31b201fd53f7ec0b48041f"
+            "tfdiffFinding/v2": "ab5c0ab2a01079b9d1a1507aa02d7e57b29e053bdba908edbe013c34410a4a92"
           },
           "properties": {
-            "severity": "medium",
-            "confidence": "high",
+            "severity": "low",
+            "confidence": "low",
             "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "order: destroy before create: unavailable until the new one is up",
-              "engine: \"mysql\" -> \"postgres\""
-            ]
-          }
-        },
-        {
-          "ruleId": "wide-blast-radius",
-          "ruleIndex": 11,
-          "level": "warning",
-          "message": {
-            "text": "aws_vpc.main: Wide blast radius. 12 resources depend on it (threshold 5)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_vpc.main",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "4da60d2a712e03de3a2e26596581169e006f1a5e6bb6c00e53c758aee36ca80b"
-          },
-          "properties": {
-            "severity": "medium",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
+              "action: UPDATE",
               "environment: not set",
-              "dependents: 12 direct, 0 indirect",
-              "affected: aws_subnet.part[0], aws_subnet.part[10], aws_subnet.part[11], aws_subnet.part[1], aws_subnet.part[2], aws_subnet.part[3], aws_subnet.part[4], aws_subnet.part[5], aws_subnet.part[6], aws_subnet.part[7] and 2 more"
+              "dependents: 0 direct, 0 indirect",
+              "desired_capacity: 4 -> (known after apply)"
             ]
           }
         },
         {
-          "ruleId": "replace-resource",
+          "ruleId": "remove-redundancy",
           "ruleIndex": 6,
           "level": "note",
           "message": {
-            "text": "aws_dynamodb_table.tainted: Resource replaced. Terraform plans replacement (replace_because_tainted)"
+            "text": "aws_autoscaling_group.one_zone: Redundancy removed. availability_zones drops from 3 entries to 1"
           },
           "locations": [
             {
@@ -1757,32 +1228,32 @@
               },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "aws_dynamodb_table.tainted",
+                  "fullyQualifiedName": "aws_autoscaling_group.one_zone",
                   "kind": "resource"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v2": "a7ee519d3a3f724d177b6158459630dcd6ae4a7f317e22cf1398ae8976931e7e"
+            "tfdiffFinding/v2": "35a7f326f537254b4215a622b6f30b90c4c75a80f9996467cc53bef9194186f8"
           },
           "properties": {
             "severity": "low",
             "confidence": "high",
             "evidence": [
-              "action: REPLACE (delete, create)",
+              "action: UPDATE",
               "environment: not set",
               "dependents: 0 direct, 0 indirect",
-              "order: destroy before create: unavailable until the new one is up"
+              "availability_zones: 3 -> 1"
             ]
           }
         },
         {
-          "ruleId": "replace-resource",
+          "ruleId": "remove-redundancy",
           "ruleIndex": 6,
           "level": "note",
           "message": {
-            "text": "aws_ebs_volume.data: Resource replaced. size cannot be updated in place"
+            "text": "aws_db_instance.pending_az: Redundancy may be disabled. multi_az is unknown until apply"
           },
           "locations": [
             {
@@ -1796,30 +1267,185 @@
               },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "aws_ebs_volume.data",
+                  "fullyQualifiedName": "aws_db_instance.pending_az",
                   "kind": "resource"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v2": "6c7e9af0771699bd7d8d01ae8c5a7b61e1910be8e9d7ff427a9177ab00ed969b"
+            "tfdiffFinding/v2": "34e70e587b9727ce9dc7242add395748283ec5b75cb3404268a18742ef2d7acb"
+          },
+          "properties": {
+            "severity": "low",
+            "confidence": "low",
+            "evidence": [
+              "action: UPDATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "multi_az: true -> (known after apply)"
+            ]
+          }
+        },
+        {
+          "ruleId": "remove-redundancy",
+          "ruleIndex": 6,
+          "level": "note",
+          "message": {
+            "text": "aws_db_instance.single_az: Redundancy disabled. multi_az turns off"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_db_instance.single_az",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "baebddca74450ce8f650232424a75570b4fbc18bee5ef3dd9af31f94bbd376ed"
           },
           "properties": {
             "severity": "low",
             "confidence": "high",
             "evidence": [
-              "action: REPLACE (delete, create)",
+              "action: UPDATE",
               "environment: not set",
               "dependents: 0 direct, 0 indirect",
-              "order: destroy before create: unavailable until the new one is up",
-              "size: 100 -> 50"
+              "multi_az: true -> false"
+            ]
+          }
+        },
+        {
+          "ruleId": "reduce-capacity",
+          "ruleIndex": 5,
+          "level": "note",
+          "message": {
+            "text": "aws_ecs_service.shrink: Capacity reduced. desired_count drops from 10 to 3, by 70% (threshold 30%)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_ecs_service.shrink",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "8736c5666ad0fc576c4786770ec7441b10bb2b32c376ca5badf8da6fb92a4077"
+          },
+          "properties": {
+            "severity": "low",
+            "confidence": "high",
+            "evidence": [
+              "action: UPDATE",
+              "environment: staging",
+              "dependents: 0 direct, 0 indirect",
+              "desired_count: 10 -> 3"
+            ]
+          }
+        },
+        {
+          "ruleId": "remove-redundancy",
+          "ruleIndex": 6,
+          "level": "note",
+          "message": {
+            "text": "aws_eks_node_group.pending_subnets: Redundancy may drop. subnet_ids spans 2 entries now and is unknown until apply"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_eks_node_group.pending_subnets",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "1599f119ff9b2b5c750452f6a10488099c805824900c07f3006cf8b0f0a71cd1"
+          },
+          "properties": {
+            "severity": "low",
+            "confidence": "low",
+            "evidence": [
+              "action: UPDATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "subnet_ids: 2 -> (known after apply)"
+            ]
+          }
+        },
+        {
+          "ruleId": "remove-redundancy",
+          "ruleIndex": 6,
+          "level": "note",
+          "message": {
+            "text": "aws_eks_node_group.unknown_then_drop: Redundancy removed. subnet_ids drops from 2 entries to 1"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_eks_node_group.unknown_then_drop",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "8db08c2a8f835b31736daac0f49a52cd002c9cf7af66bd4d541a2b04d9719a01"
+          },
+          "properties": {
+            "severity": "low",
+            "confidence": "high",
+            "evidence": [
+              "action: UPDATE",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "subnet_ids: 2 -> 1"
             ]
           }
         },
         {
           "ruleId": "replace-resource",
-          "ruleIndex": 6,
+          "ruleIndex": 7,
           "level": "note",
           "message": {
             "text": "aws_instance.novel: Resource replaced. Terraform plans replacement (replace_because_of_a_future_terraform_reason)"
@@ -1858,46 +1484,7 @@
         },
         {
           "ruleId": "replace-resource",
-          "ruleIndex": 6,
-          "level": "note",
-          "message": {
-            "text": "aws_instance.requested: Resource replaced. Terraform plans replacement (replace_by_request)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_instance.requested",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "409fc79f02047ce925c8e38ac0165c127c14756cdd3bfe761ff56e5f31b9f07b"
-          },
-          "properties": {
-            "severity": "low",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (create, delete)",
-              "environment: not set",
-              "dependents: 0 direct, 0 indirect",
-              "order: create before destroy"
-            ]
-          }
-        },
-        {
-          "ruleId": "replace-resource",
-          "ruleIndex": 6,
+          "ruleIndex": 7,
           "level": "note",
           "message": {
             "text": "aws_instance.unexplained: Resource replaced. Terraform plans replacement (no reason given)"
@@ -1936,7 +1523,7 @@
         },
         {
           "ruleId": "replace-resource",
-          "ruleIndex": 6,
+          "ruleIndex": 7,
           "level": "note",
           "message": {
             "text": "aws_lb.computed_subnets: Resource replaced. name cannot be updated in place"
@@ -1976,7 +1563,7 @@
         },
         {
           "ruleId": "replace-resource",
-          "ruleIndex": 6,
+          "ruleIndex": 7,
           "level": "note",
           "message": {
             "text": "aws_vpc.main: Resource replaced. cidr_block cannot be updated in place"
@@ -2016,7 +1603,7 @@
         },
         {
           "ruleId": "sensitive-value-changed",
-          "ruleIndex": 10,
+          "ruleIndex": 11,
           "level": "note",
           "message": {
             "text": "aws_db_instance.engine_swap: Sensitive value changes. a secret or credential changes; dependents must pick up the new value"
@@ -2040,16 +1627,55 @@
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v2": "e2c4d43d8c6e146215d90880da823bb4711f48f4023ec0cd144612b7f23a5f75"
+            "tfdiffFinding/v2": "24879a4ac19c66a3830d21e235363bb1d1ba26267cc045406a37f63003399585"
           },
           "properties": {
             "severity": "info",
-            "confidence": "high",
+            "confidence": "low",
             "evidence": [
               "action: REPLACE (delete, create)",
               "environment: production",
               "dependents: 0 direct, 0 indirect",
               "paths: api_token, password"
+            ]
+          }
+        },
+        {
+          "ruleId": "replace-resource",
+          "ruleIndex": 7,
+          "level": "note",
+          "message": {
+            "text": "aws_instance.requested: Resource replaced. replacement requested (replace_by_request)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "aws_instance.requested",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "409fc79f02047ce925c8e38ac0165c127c14756cdd3bfe761ff56e5f31b9f07b"
+          },
+          "properties": {
+            "severity": "info",
+            "confidence": "high",
+            "evidence": [
+              "action: REPLACE (create, delete)",
+              "environment: not set",
+              "dependents: 0 direct, 0 indirect",
+              "order: create before destroy"
             ]
           }
         }

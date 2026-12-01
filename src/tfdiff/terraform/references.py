@@ -22,26 +22,26 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TypeAlias
 
 from pydantic import JsonValue
 
 from tfdiff.model.errors import InputError
+from tfdiff.model.plan import INDEX, Configured, config_address
 
 MAX_NESTING = 64
 # a hop is one module output or variable; each recurses a few frames deep
 MAX_HOPS = 128
 IGNORED = frozenset({"local", "each", "count", "path", "terraform", "self"})
 
-_INDEX = r'\[(?:"(?:[^"\\]|\\.)*"|[^\]]*)\]'
-_INDEXES = re.compile(_INDEX)
 _DATA = re.compile(r"data\.([^.\[]+)\.([^.\[]+)")
-_MODULE = re.compile(rf"module\.([^.\[]+)(?:{_INDEX})?(?:\.([^.\[]+))?")
+_MODULE = re.compile(rf"module\.([^.\[]+)(?:{INDEX})?(?:\.([^.\[]+))?")
 _VAR = re.compile(r"var\.([^.\[]+)")
 _RESOURCE = re.compile(r"([^.\[]+)\.([^.\[]+)")
-_DIRECT = re.compile(rf"((?:data\.)?[^.\[]+\.[^.\[]+)({_INDEX})?")
+_DIRECT = re.compile(rf"((?:data\.)?[^.\[]+\.[^.\[]+)({INDEX})?")
 _INSTANCE = re.compile(
-    rf"((?:module\.[^.\[]+(?:{_INDEX})?\.)*)(?:data\.)?[^.\[]+\.[^.\[]+({_INDEX})?"
+    rf"((?:module\.[^.\[]+(?:{INDEX})?\.)*)(?:data\.)?[^.\[]+\.[^.\[]+({INDEX})?"
 )
 
 Module: TypeAlias = tuple[str, ...]
@@ -53,7 +53,7 @@ class Configuration:
     # (dependency, dependent) pairs between instance addresses
     edges: list[tuple[str, str]]
     # config address -> top-level attributes the configuration sets
-    configured: dict[str, frozenset[str]]
+    configured: dict[str, Configured]
     # resources and module calls that read a local: what the local refers to is not in the JSON
     through_locals: list[str] = field(default_factory=list[str])
 
@@ -153,14 +153,65 @@ def _through_absent(
     return found
 
 
-def _configured(resolver: "_Resolver") -> dict[str, frozenset[str]]:
+def _configured(resolver: "_Resolver") -> dict[str, Configured]:
     # an attribute missing here is computed or defaulted by the provider: on a replace Terraform
     # marks every such attribute unknown, so its unknown says nothing about what the author wants
     return {
-        address: frozenset(_object(resource.get("expressions") or {}, f"{address}.expressions"))
+        address: _frozen(
+            _block(_object(resource.get("expressions") or {}, f"{address}.expressions"))
+        )
         for module in resolver.resources.values()
         for address, resource in module.items()
     }
+
+
+# built mutable while instances merge, handed to the model frozen
+_Tree: TypeAlias = dict[str, "_Tree | None"]
+
+
+def _frozen(tree: _Tree) -> Configured:
+    return MappingProxyType(
+        {key: None if child is None else _frozen(child) for key, child in tree.items()}
+    )
+
+
+def _block(node: Node) -> _Tree:
+    # nested blocks come as lists of objects, one per instance
+    tree: _Tree = {}
+    for key, child in node.items():
+        if _is_expression(child):
+            tree[key] = None
+        elif isinstance(child, list):
+            merged: _Tree = {}
+            for instance in child:
+                if isinstance(instance, dict):
+                    _merge(merged, _block(instance))
+            tree[key] = merged
+        else:
+            # a map attribute or anything Terraform adds later: count it as set, never drop it
+            tree[key] = None
+    return tree
+
+
+def _is_expression(node: object) -> bool:
+    # an expression is {"constant_value": ...} and/or {"references": [str, ...]}; a block attribute
+    # named `references` holds an expression object, never a bare list of strings
+    if not isinstance(node, dict):
+        return False
+    references = node.get("references")
+    return "constant_value" in node or (
+        isinstance(references, list) and all(isinstance(ref, str) for ref in references)
+    )
+
+
+def _merge(into: _Tree, tree: _Tree) -> None:
+    for key, child in tree.items():
+        current = into.get(key, {})
+        if current is None or child is None:
+            into[key] = None
+        else:
+            _merge(current, child)
+            into[key] = current
 
 
 def _through_locals(resolver: "_Resolver") -> list[str]:
@@ -197,11 +248,6 @@ def _reads_local(node: Node) -> bool:
         for key in ("expressions", "count_expression", "for_each_expression")
         for ref in _references(node.get(key))
     )
-
-
-def config_address(address: str) -> str:
-    """`module.a["x"].aws_y.z[0]` -> `module.a.aws_y.z`."""
-    return _INDEXES.sub("", address)
 
 
 def _references(expression: JsonValue) -> Iterator[str]:

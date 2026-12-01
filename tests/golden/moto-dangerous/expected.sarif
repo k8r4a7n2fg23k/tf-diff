@@ -13,7 +13,7 @@
               "id": "backup-disabled",
               "name": "backup-disabled",
               "shortDescription": {
-                "text": "Backup retention, final snapshot or point-in-time recovery is turned off"
+                "text": "Backup retention, final snapshot, point-in-time recovery, versioning or a backup plan is turned off or removed"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -30,13 +30,13 @@
               "id": "destroy-production-resource",
               "name": "destroy-production-resource",
               "shortDescription": {
-                "text": "Resource deleted in production"
+                "text": "Resource deleted in production (data stores and settings have their own rules)"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -47,13 +47,30 @@
               "id": "encryption-disabled",
               "name": "encryption-disabled",
               "shortDescription": {
-                "text": "Encryption flag goes from true to false"
+                "text": "Encryption is turned off, or a key is disabled; moving to the provider's key is low"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
+                "tags": [
+                  "terraform",
+                  "infrastructure"
+                ]
+              }
+            },
+            {
+              "id": "logging-disabled",
+              "name": "logging-disabled",
+              "shortDescription": {
+                "text": "Flow logs, access logs or an alarm is removed"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -64,7 +81,7 @@
               "id": "public-database",
               "name": "public-database",
               "shortDescription": {
-                "text": "RDS instance becomes publicly accessible"
+                "text": "Database becomes publicly accessible"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -81,7 +98,7 @@
               "id": "reduce-capacity",
               "name": "reduce-capacity",
               "shortDescription": {
-                "text": "Capacity attribute drops by the threshold percent or more"
+                "text": "Capacity drops by the threshold percent or more"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -98,7 +115,7 @@
               "id": "remove-redundancy",
               "name": "remove-redundancy",
               "shortDescription": {
-                "text": "Zone or subnet spread falls to one, or Multi-AZ is turned off"
+                "text": "Zone or subnet spread falls to one, or a failover setting is turned off"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -115,7 +132,7 @@
               "id": "replace-resource",
               "name": "replace-resource",
               "shortDescription": {
-                "text": "Resource is destroyed and recreated (medium in production, low elsewhere)"
+                "text": "Resource is destroyed and recreated: medium in production with downtime, low without"
               },
               "defaultConfiguration": {
                 "level": "warning"
@@ -132,7 +149,7 @@
               "id": "stateful-data-loss",
               "name": "stateful-data-loss",
               "shortDescription": {
-                "text": "Data store is deleted or replaced: critical in production, high elsewhere; one step lower when a final snapshot or deletion guard keeps the data"
+                "text": "Data store or records deleted or replaced: critical in production for data, one step lower when a guard keeps it"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -200,13 +217,13 @@
               "id": "wide-blast-radius",
               "name": "wide-blast-radius",
               "shortDescription": {
-                "text": "Destroyed or replaced resource has many dependents"
+                "text": "A replacement rebuilds many other resources with it"
               },
               "defaultConfiguration": {
-                "level": "warning"
+                "level": "error"
               },
               "properties": {
-                "security-severity": "5.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -218,50 +235,11 @@
       },
       "results": [
         {
-          "ruleId": "encryption-disabled",
-          "ruleIndex": 2,
-          "level": "error",
-          "message": {
-            "text": "module.compute.aws_ebs_volume.scratch: Encryption disabled. encrypted turns off"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.compute.aws_ebs_volume.scratch",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "cadb3a21b421003cc437f8e38fe1c98d1b364b410d410031056be32ddccf14a1"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "encrypted: true -> false"
-            ]
-          }
-        },
-        {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "module.compute.aws_ebs_volume.scratch: Data store replaced. aws_ebs_volume holds data; encrypted forces a new one, existing data is lost"
+            "text": "module.compute.aws_ebs_volume.scratch: Data store replaced. aws_ebs_volume holds data; encrypted forces a new one, existing data cannot be recovered"
           },
           "locations": [
             {
@@ -296,47 +274,8 @@
           }
         },
         {
-          "ruleId": "encryption-disabled",
-          "ruleIndex": 2,
-          "level": "error",
-          "message": {
-            "text": "module.data.aws_db_instance.orders: Encryption disabled. storage_encrypted turns off"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.data.aws_db_instance.orders",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "6cd51240bbc623af04c811a5fbeb9ce6604bb3fcc90f8b14933a1a25d8aaf921"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 1 direct, 1 indirect",
-              "storage_encrypted: true -> false"
-            ]
-          }
-        },
-        {
           "ruleId": "public-database",
-          "ruleIndex": 3,
+          "ruleIndex": 4,
           "level": "error",
           "message": {
             "text": "module.data.aws_db_instance.orders: Database becomes publicly accessible. publicly_accessible turns on: the endpoint resolves to a public IP"
@@ -375,7 +314,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "module.network.aws_security_group_rule.ssh: Ingress opened to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
@@ -414,10 +353,10 @@
         },
         {
           "ruleId": "reduce-capacity",
-          "ruleIndex": 4,
+          "ruleIndex": 5,
           "level": "error",
           "message": {
-            "text": "module.compute.aws_autoscaling_group.web: Capacity reduced. desired_capacity drops by 67% (threshold 30%)"
+            "text": "module.compute.aws_autoscaling_group.web: Capacity reduced. desired_capacity drops from 6 to 2, by 67% (threshold 30%)"
           },
           "locations": [
             {
@@ -452,47 +391,8 @@
           }
         },
         {
-          "ruleId": "reduce-capacity",
-          "ruleIndex": 4,
-          "level": "error",
-          "message": {
-            "text": "module.compute.aws_autoscaling_group.web: Capacity reduced. min_size drops by 67% (threshold 30%)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.compute.aws_autoscaling_group.web",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "3c83067f7c7167ddddf57d53d2f5af0a3e6334b915e0a7e53506dc4f1e5a8e7a"
-          },
-          "properties": {
-            "severity": "high",
-            "confidence": "high",
-            "evidence": [
-              "action: UPDATE",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "min_size: 3 -> 1"
-            ]
-          }
-        },
-        {
           "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
+          "ruleIndex": 6,
           "level": "error",
           "message": {
             "text": "module.compute.aws_autoscaling_group.web: Redundancy removed. vpc_zone_identifier drops from 3 entries to 1"
@@ -530,11 +430,11 @@
           }
         },
         {
-          "ruleId": "backup-disabled",
-          "ruleIndex": 0,
+          "ruleId": "encryption-disabled",
+          "ruleIndex": 2,
           "level": "error",
           "message": {
-            "text": "module.data.aws_db_instance.orders: Backups disabled. backup_retention_period removes the way back after data loss"
+            "text": "module.compute.aws_ebs_volume.scratch: Encryption disabled. encrypted: data is no longer encrypted"
           },
           "locations": [
             {
@@ -548,14 +448,14 @@
               },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "module.data.aws_db_instance.orders",
+                  "fullyQualifiedName": "module.compute.aws_ebs_volume.scratch",
                   "kind": "resource"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v2": "f980124e9e3a4b9e934a08d250cdb8e1b6f9694ae129e70b81bd052d0644d3d1"
+            "tfdiffFinding/v2": "cadb3a21b421003cc437f8e38fe1c98d1b364b410d410031056be32ddccf14a1"
           },
           "properties": {
             "severity": "high",
@@ -563,8 +463,8 @@
             "evidence": [
               "action: REPLACE (delete, create)",
               "environment: production",
-              "dependents: 1 direct, 1 indirect",
-              "backup_retention_period: 7 -> 0"
+              "dependents: 0 direct, 0 indirect",
+              "encrypted: true -> false"
             ]
           }
         },
@@ -573,7 +473,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "module.data.aws_db_instance.orders: Backups disabled. skip_final_snapshot removes the way back after data loss"
+            "text": "module.data.aws_db_instance.orders: Backups disabled. backup_retention_period: removes the way back after data loss; skip_final_snapshot: a delete would take no final snapshot"
           },
           "locations": [
             {
@@ -594,7 +494,7 @@
             }
           ],
           "partialFingerprints": {
-            "tfdiffFinding/v2": "9eeaa9896e723308067a2c0efda7b366c24c3c0c33ccbae7e635f4889fb8e702"
+            "tfdiffFinding/v2": "a2301a0fff5bc84a0f59165aa9a9cb2556b378665caab248fa445f1c92502e3b"
           },
           "properties": {
             "severity": "high",
@@ -603,16 +503,56 @@
               "action: REPLACE (delete, create)",
               "environment: production",
               "dependents: 1 direct, 1 indirect",
+              "backup_retention_period: 7 -> 0",
               "skip_final_snapshot: false -> true"
             ]
           }
         },
         {
-          "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
+          "ruleId": "encryption-disabled",
+          "ruleIndex": 2,
           "level": "error",
           "message": {
-            "text": "module.data.aws_db_instance.orders: Multi-AZ disabled. multi_az turns off"
+            "text": "module.data.aws_db_instance.orders: Encryption disabled. storage_encrypted: data is no longer encrypted"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "module.data.aws_db_instance.orders",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "6cd51240bbc623af04c811a5fbeb9ce6604bb3fcc90f8b14933a1a25d8aaf921"
+          },
+          "properties": {
+            "severity": "high",
+            "confidence": "high",
+            "evidence": [
+              "action: REPLACE (delete, create)",
+              "environment: production",
+              "dependents: 1 direct, 1 indirect",
+              "storage_encrypted: true -> false"
+            ]
+          }
+        },
+        {
+          "ruleId": "remove-redundancy",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "module.data.aws_db_instance.orders: Redundancy disabled. multi_az turns off"
           },
           "locations": [
             {
@@ -648,10 +588,10 @@
         },
         {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "module.data.aws_db_instance.orders: Data store replaced. aws_db_instance holds data; storage_encrypted forces a new one, but skip_final_snapshot = false: the provider refuses to delete it without final_snapshot_identifier"
+            "text": "module.data.aws_db_instance.orders: Data store replaced. aws_db_instance holds data; storage_encrypted forces a new one, but skip_final_snapshot = false: a final snapshot is taken first, or the delete fails without final_snapshot_identifier"
           },
           "locations": [
             {
@@ -691,7 +631,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "module.data.aws_dynamodb_table.orders: Backups disabled. point_in_time_recovery[0].enabled removes the way back after data loss"
+            "text": "module.data.aws_dynamodb_table.orders: Backups disabled. point_in_time_recovery[0].enabled: point-in-time recovery turns off"
           },
           "locations": [
             {
@@ -727,7 +667,7 @@
         },
         {
           "ruleId": "s3-public-access-weakened",
-          "ruleIndex": 8,
+          "ruleIndex": 9,
           "level": "error",
           "message": {
             "text": "module.data.aws_s3_bucket_public_access_block.exports: S3 public access block weakened. 2 public access guard(s) turn off"
@@ -767,47 +707,7 @@
         },
         {
           "ruleId": "replace-resource",
-          "ruleIndex": 6,
-          "level": "warning",
-          "message": {
-            "text": "module.compute.aws_ebs_volume.scratch: Resource replaced. encrypted cannot be updated in place"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.compute.aws_ebs_volume.scratch",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "272b60a8db24a1da6ca454a713473d5369a59d5c46a04a2e767b9aaf9683ff5c"
-          },
-          "properties": {
-            "severity": "medium",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "order: destroy before create: unavailable until the new one is up",
-              "encrypted: true -> false"
-            ]
-          }
-        },
-        {
-          "ruleId": "replace-resource",
-          "ruleIndex": 6,
+          "ruleIndex": 7,
           "level": "warning",
           "message": {
             "text": "module.compute.aws_lb.web: Resource replaced. name cannot be updated in place"
@@ -842,86 +742,6 @@
               "dependents: 0 direct, 0 indirect",
               "order: destroy before create: unavailable until the new one is up",
               "name: \"web\" -> \"web-v2\""
-            ]
-          }
-        },
-        {
-          "ruleId": "replace-resource",
-          "ruleIndex": 6,
-          "level": "warning",
-          "message": {
-            "text": "module.data.aws_db_instance.orders: Resource replaced. storage_encrypted cannot be updated in place"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.data.aws_db_instance.orders",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "a62fcfb62dd5831d0cc57150e861123122f09aa3fb69a09e5b44d3bb6a507314"
-          },
-          "properties": {
-            "severity": "medium",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 1 direct, 1 indirect",
-              "order: destroy before create: unavailable until the new one is up",
-              "storage_encrypted: true -> false"
-            ]
-          }
-        },
-        {
-          "ruleId": "replace-resource",
-          "ruleIndex": 6,
-          "level": "warning",
-          "message": {
-            "text": "module.network.aws_security_group_rule.ssh: Resource replaced. cidr_blocks cannot be updated in place"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.network.aws_security_group_rule.ssh",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "241c74f9436b913e7346321da39523bf6769692f84fc475456bf3520ab76c6ea"
-          },
-          "properties": {
-            "severity": "medium",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "order: destroy before create: unavailable until the new one is up",
-              "cidr_blocks[0]: \"10.0.0.0/8\" -> \"0.0.0.0/0\""
             ]
           }
         }

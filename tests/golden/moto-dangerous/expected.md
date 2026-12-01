@@ -6,9 +6,9 @@
 
 | Severity | Findings |
 |---|---|
-| critical | 5 |
+| critical | 3 |
 | high | 9 |
-| medium | 4 |
+| medium | 1 |
 | low | 0 |
 | info | 0 |
 
@@ -16,39 +16,30 @@
 
 | Severity | Resource | Finding | Confidence |
 |---|---|---|---|
-| **CRITICAL** | `module.compute.aws_ebs_volume.scratch` | Encryption disabled (`encryption-disabled`) | high |
 | **CRITICAL** | `module.compute.aws_ebs_volume.scratch` | Data store replaced (`stateful-data-loss`) | high |
-| **CRITICAL** | `module.data.aws_db_instance.orders` | Encryption disabled (`encryption-disabled`) | high |
 | **CRITICAL** | `module.data.aws_db_instance.orders` | Database becomes publicly accessible (`public-database`) | high |
 | **CRITICAL** | `module.network.aws_security_group_rule.ssh` | Ingress opened to the internet (`security-group-wide-open`) | high |
-| **HIGH** | `module.compute.aws_autoscaling_group.web` | Capacity reduced (`reduce-capacity`) x2 | high |
+| **HIGH** | `module.compute.aws_autoscaling_group.web` | Capacity reduced (`reduce-capacity`) | high |
 | **HIGH** | `module.compute.aws_autoscaling_group.web` | Redundancy removed (`remove-redundancy`) | high |
-| **HIGH** | `module.data.aws_db_instance.orders` | Backups disabled (`backup-disabled`) x2 | high |
-| **HIGH** | `module.data.aws_db_instance.orders` | Multi-AZ disabled (`remove-redundancy`) | high |
+| **HIGH** | `module.compute.aws_ebs_volume.scratch` | Encryption disabled (`encryption-disabled`) | high |
+| **HIGH** | `module.data.aws_db_instance.orders` | Backups disabled (`backup-disabled`) | high |
+| **HIGH** | `module.data.aws_db_instance.orders` | Encryption disabled (`encryption-disabled`) | high |
+| **HIGH** | `module.data.aws_db_instance.orders` | Redundancy disabled (`remove-redundancy`) | high |
 | **HIGH** | `module.data.aws_db_instance.orders` | Data store replaced (`stateful-data-loss`) | high |
 | **HIGH** | `module.data.aws_dynamodb_table.orders` | Backups disabled (`backup-disabled`) | high |
 | **HIGH** | `module.data.aws_s3_bucket_public_access_block.exports` | S3 public access block weakened (`s3-public-access-weakened`) | high |
-| **MEDIUM** | `module.compute.aws_ebs_volume.scratch` | Resource replaced (`replace-resource`) | high |
 | **MEDIUM** | `module.compute.aws_lb.web` | Resource replaced (`replace-resource`) | high |
-| **MEDIUM** | `module.data.aws_db_instance.orders` | Resource replaced (`replace-resource`) | high |
-| **MEDIUM** | `module.network.aws_security_group_rule.ssh` | Resource replaced (`replace-resource`) | high |
 
 <details><summary><code>module.compute.aws_autoscaling_group.web</code>: update, score 50/100</summary>
 
 - why: 5 attribute(s) change: desired\_capacity, min\_size, vpc\_zone\_identifier\[0\], vpc\_zone\_identifier\[1\], vpc\_zone\_identifier\[2\]
 - score factors: +40 high finding (reduce-capacity); +10 production
 
-**Capacity reduced** (`reduce-capacity`): desired\_capacity drops by 67% (threshold 30%)
+**Capacity reduced** (`reduce-capacity`): desired\_capacity drops from 6 to 2, by 67% (threshold 30%)
 - action: UPDATE
 - environment: production
 - dependents: 0 direct, 0 indirect
 - desired\_capacity: 6 -&gt; 2
-
-**Capacity reduced** (`reduce-capacity`): min\_size drops by 67% (threshold 30%)
-- action: UPDATE
-- environment: production
-- dependents: 0 direct, 0 indirect
-- min\_size: 3 -&gt; 1
 
 **Redundancy removed** (`remove-redundancy`): vpc\_zone\_identifier drops from 3 entries to 1
 - action: UPDATE
@@ -63,25 +54,18 @@
 - why: the provider cannot update it in place
 - why: encrypted forces replacement
 - why: 8 attribute(s) known only after apply
-- score factors: +60 critical finding (encryption-disabled); +15 replace: the old object is destroyed; +10 production
+- score factors: +60 critical finding (stateful-data-loss); +15 replace: the old object is destroyed; +10 production
 
-**Encryption disabled** (`encryption-disabled`): encrypted turns off
+**Data store replaced** (`stateful-data-loss`): aws\_ebs\_volume holds data; encrypted forces a new one, existing data cannot be recovered
 - action: REPLACE (delete, create)
 - environment: production
 - dependents: 0 direct, 0 indirect
 - encrypted: true -&gt; false
 
-**Data store replaced** (`stateful-data-loss`): aws\_ebs\_volume holds data; encrypted forces a new one, existing data is lost
+**Encryption disabled** (`encryption-disabled`): encrypted: data is no longer encrypted
 - action: REPLACE (delete, create)
 - environment: production
 - dependents: 0 direct, 0 indirect
-- encrypted: true -&gt; false
-
-**Resource replaced** (`replace-resource`): encrypted cannot be updated in place
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 0 direct, 0 indirect
-- order: destroy before create: unavailable until the new one is up
 - encrypted: true -&gt; false
 
 </details>
@@ -108,13 +92,7 @@
 - why: storage\_encrypted forces replacement
 - why: 5 attribute(s) change: backup\_retention\_period, instance\_class, multi\_az, publicly\_accessible, skip\_final\_snapshot
 - why: 41 attribute(s) known only after apply
-- score factors: +60 critical finding (encryption-disabled); +15 replace: the old object is destroyed; +10 production; +6 2 dependent resource(s)
-
-**Encryption disabled** (`encryption-disabled`): storage\_encrypted turns off
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 1 direct, 1 indirect
-- storage\_encrypted: true -&gt; false
+- score factors: +60 critical finding (public-database); +15 replace: the old object is destroyed; +10 production; +6 2 dependent resource(s)
 
 **Database becomes publicly accessible** (`public-database`): publicly\_accessible turns on: the endpoint resolves to a public IP
 - action: REPLACE (delete, create)
@@ -122,37 +100,31 @@
 - dependents: 1 direct, 1 indirect
 - publicly\_accessible: false -&gt; true
 
-**Backups disabled** (`backup-disabled`): backup\_retention\_period removes the way back after data loss
+**Backups disabled** (`backup-disabled`): backup\_retention\_period: removes the way back after data loss; skip\_final\_snapshot: a delete would take no final snapshot
 - action: REPLACE (delete, create)
 - environment: production
 - dependents: 1 direct, 1 indirect
 - backup\_retention\_period: 7 -&gt; 0
+- skip\_final\_snapshot: false -&gt; true
 
-**Backups disabled** (`backup-disabled`): skip\_final\_snapshot removes the way back after data loss
+**Encryption disabled** (`encryption-disabled`): storage\_encrypted: data is no longer encrypted
 - action: REPLACE (delete, create)
 - environment: production
 - dependents: 1 direct, 1 indirect
-- skip\_final\_snapshot: false -&gt; true
+- storage\_encrypted: true -&gt; false
 
-**Multi-AZ disabled** (`remove-redundancy`): multi\_az turns off
+**Redundancy disabled** (`remove-redundancy`): multi\_az turns off
 - action: REPLACE (delete, create)
 - environment: production
 - dependents: 1 direct, 1 indirect
 - multi\_az: true -&gt; false
 
-**Data store replaced** (`stateful-data-loss`): aws\_db\_instance holds data; storage\_encrypted forces a new one, but skip\_final\_snapshot = false: the provider refuses to delete it without final\_snapshot\_identifier
+**Data store replaced** (`stateful-data-loss`): aws\_db\_instance holds data; storage\_encrypted forces a new one, but skip\_final\_snapshot = false: a final snapshot is taken first, or the delete fails without final\_snapshot\_identifier
 - action: REPLACE (delete, create)
 - environment: production
 - dependents: 1 direct, 1 indirect
 - storage\_encrypted: true -&gt; false
 - skip\_final\_snapshot: false
-
-**Resource replaced** (`replace-resource`): storage\_encrypted cannot be updated in place
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 1 direct, 1 indirect
-- order: destroy before create: unavailable until the new one is up
-- storage\_encrypted: true -&gt; false
 
 </details>
 
@@ -161,7 +133,7 @@
 - why: 1 attribute(s) change: point\_in\_time\_recovery\[0\].enabled
 - score factors: +40 high finding (backup-disabled); +10 production
 
-**Backups disabled** (`backup-disabled`): point\_in\_time\_recovery\[0\].enabled removes the way back after data loss
+**Backups disabled** (`backup-disabled`): point\_in\_time\_recovery\[0\].enabled: point-in-time recovery turns off
 - action: UPDATE
 - environment: production
 - dependents: 0 direct, 0 indirect
@@ -195,13 +167,6 @@
 - environment: production
 - dependents: 0 direct, 0 indirect
 - ingress: tcp ports 22-22 from 0.0.0.0/0
-
-**Resource replaced** (`replace-resource`): cidr\_blocks cannot be updated in place
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 0 direct, 0 indirect
-- order: destroy before create: unavailable until the new one is up
-- cidr\_blocks\[0\]: "10.0.0.0/8" -&gt; "0.0.0.0/0"
 
 </details>
 

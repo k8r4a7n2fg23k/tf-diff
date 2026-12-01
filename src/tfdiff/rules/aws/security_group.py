@@ -140,9 +140,14 @@ def evaluate(context: Context) -> Iterator[Finding]:
     if change.action not in {Action.CREATE, Action.UPDATE, Action.REPLACE}:
         return
     kind = change.resource.type
+    # a rule moved to a new `for_each` key was open before too, under its old address
+    previous = [change.before]
+    if context.situation.rekeyed_from is not None:
+        previous.append(context.situation.rekeyed_from.before)
     known = {
         (opening.protocol, opening.ports, opening.source)
-        for opening in openings(kind, change.before)
+        for before in previous
+        for opening in openings(kind, before)
     }
     new = sorted(
         opening

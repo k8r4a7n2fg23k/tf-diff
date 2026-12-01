@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.6.1",
-    "rules_version": "2"
+    "rules_version": "3"
   },
   "plan": {
     "format_version": "1.2",
@@ -22,7 +22,7 @@
     "risk": {
       "critical": 0,
       "high": 0,
-      "medium": 1,
+      "medium": 0,
       "low": 2,
       "info": 0
     }
@@ -32,37 +32,11 @@
   ],
   "findings": [
     {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "terraform_data.nic[\"a\"]",
-      "title": "Wide blast radius",
-      "reason": "5 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "5 direct, 0 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "terraform_data.after, terraform_data.all, terraform_data.vm[\"a\"], terraform_data.vm[\"b\"], terraform_data.vm[\"c\"]"
-        }
-      ]
-    },
-    {
       "rule": "replace-resource",
       "severity": "low",
       "resource": "terraform_data.disk[0]",
       "title": "Resource replaced",
-      "reason": "Terraform plans replacement (replace_by_request)",
+      "reason": "replacement requested (replace_by_request)",
       "confidence": "high",
       "evidence": [
         {
@@ -400,16 +374,15 @@
         "indirect": []
       },
       "score": {
-        "value": 55,
+        "value": 40,
         "confidence": "high",
         "factors": [
-          "+25 medium finding (wide-blast-radius)",
+          "+10 low finding (replace-resource)",
           "+15 replace: the old object is destroyed",
           "+15 5 dependent resource(s)"
         ]
       },
       "findings": [
-        "wide-blast-radius",
         "replace-resource"
       ]
     },

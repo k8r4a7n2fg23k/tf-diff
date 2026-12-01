@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.6.1",
-    "rules_version": "2"
+    "rules_version": "3"
   },
   "plan": {
     "format_version": "1.2",
@@ -23,11 +23,11 @@
       "forget": 1
     },
     "risk": {
-      "critical": 17,
-      "high": 20,
-      "medium": 2,
-      "low": 7,
-      "info": 1
+      "critical": 13,
+      "high": 3,
+      "medium": 8,
+      "low": 11,
+      "info": 2
     }
   },
   "warnings": [
@@ -39,7 +39,7 @@
       "severity": "critical",
       "resource": "aws_db_instance.engine_swap",
       "title": "Data store replaced",
-      "reason": "aws_db_instance holds data; engine, storage.type forces a new one, existing data is lost",
+      "reason": "aws_db_instance holds data; engine, storage.type forces a new one, existing data cannot be recovered",
       "confidence": "high",
       "evidence": [
         {
@@ -87,58 +87,6 @@
       ]
     },
     {
-      "rule": "encryption-disabled",
-      "severity": "critical",
-      "resource": "aws_ebs_volume.plain",
-      "title": "Encryption disabled",
-      "reason": "encrypted turns off",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "encrypted",
-          "text": "true -> false"
-        }
-      ]
-    },
-    {
-      "rule": "encryption-disabled",
-      "severity": "critical",
-      "resource": "aws_efs_file_system.pending",
-      "title": "Encryption may be disabled",
-      "reason": "encrypted is unknown until apply",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "encrypted",
-          "text": "true -> (known after apply)"
-        }
-      ]
-    },
-    {
       "rule": "public-database",
       "severity": "critical",
       "resource": "aws_rds_cluster_instance.pending_exposure",
@@ -165,11 +113,11 @@
       ]
     },
     {
-      "rule": "destroy-production-resource",
+      "rule": "stateful-data-loss",
       "severity": "critical",
       "resource": "aws_s3_bucket.archive",
-      "title": "Production resource destroyed",
-      "reason": "aws_s3_bucket is deleted in a production environment",
+      "title": "Data store deleted",
+      "reason": "aws_s3_bucket holds data; it is removed, existing data cannot be recovered",
       "confidence": "high",
       "evidence": [
         {
@@ -193,57 +141,9 @@
     {
       "rule": "stateful-data-loss",
       "severity": "critical",
-      "resource": "aws_s3_bucket.archive",
-      "title": "Data store deleted",
-      "reason": "aws_s3_bucket holds data; it is removed, existing data is lost",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "DELETE"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "terraform reason",
-          "text": "delete_because_no_resource_config"
-        }
-      ]
-    },
-    {
-      "rule": "destroy-production-resource",
-      "severity": "critical",
-      "resource": "aws_s3_bucket.unexplained_delete",
-      "title": "Production resource destroyed",
-      "reason": "aws_s3_bucket is deleted in a production environment",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "DELETE"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        }
-      ]
-    },
-    {
-      "rule": "stateful-data-loss",
-      "severity": "critical",
       "resource": "aws_s3_bucket.unexplained_delete",
       "title": "Data store deleted",
-      "reason": "aws_s3_bucket holds data; it is removed, existing data is lost",
+      "reason": "aws_s3_bucket holds data; it is removed, existing data cannot be recovered",
       "confidence": "high",
       "evidence": [
         {
@@ -473,271 +373,11 @@
       ]
     },
     {
-      "rule": "reduce-capacity",
-      "severity": "high",
-      "resource": "aws_autoscaling_group.mixed_capacity",
-      "title": "Capacity may drop",
-      "reason": "desired_capacity is unknown until apply",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "desired_capacity",
-          "text": "4 -> (known after apply)"
-        }
-      ]
-    },
-    {
-      "rule": "reduce-capacity",
-      "severity": "high",
-      "resource": "aws_autoscaling_group.mixed_capacity",
-      "title": "Capacity reduced",
-      "reason": "min_size drops by 80% (threshold 30%)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "min_size",
-          "text": "10 -> 2"
-        }
-      ]
-    },
-    {
-      "rule": "remove-redundancy",
-      "severity": "high",
-      "resource": "aws_autoscaling_group.one_zone",
-      "title": "Redundancy removed",
-      "reason": "availability_zones drops from 3 entries to 1",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "availability_zones",
-          "text": "3 -> 1"
-        }
-      ]
-    },
-    {
-      "rule": "reduce-capacity",
-      "severity": "high",
-      "resource": "aws_autoscaling_group.pending_size",
-      "title": "Capacity may drop",
-      "reason": "min_size is unknown until apply",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "min_size",
-          "text": "4 -> (known after apply)"
-        }
-      ]
-    },
-    {
-      "rule": "remove-redundancy",
-      "severity": "high",
-      "resource": "aws_autoscaling_group.second_list",
-      "title": "Redundancy removed",
-      "reason": "subnet_ids drops from 2 entries to 1",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "subnet_ids",
-          "text": "2 -> 1"
-        }
-      ]
-    },
-    {
-      "rule": "backup-disabled",
-      "severity": "high",
-      "resource": "aws_db_instance.no_backups",
-      "title": "Backups disabled",
-      "reason": "backup_retention_period removes the way back after data loss",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "backup_retention_period",
-          "text": "7 -> 0"
-        }
-      ]
-    },
-    {
-      "rule": "remove-redundancy",
-      "severity": "high",
-      "resource": "aws_db_instance.pending_az",
-      "title": "Multi-AZ may be disabled",
-      "reason": "multi_az is unknown until apply",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "multi_az",
-          "text": "true -> (known after apply)"
-        }
-      ]
-    },
-    {
-      "rule": "backup-disabled",
-      "severity": "high",
-      "resource": "aws_db_instance.pending_backups",
-      "title": "Backups may be disabled",
-      "reason": "backup_retention_period is unknown until apply",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "backup_retention_period",
-          "text": "7 -> (known after apply)"
-        }
-      ]
-    },
-    {
-      "rule": "remove-redundancy",
-      "severity": "high",
-      "resource": "aws_db_instance.single_az",
-      "title": "Multi-AZ disabled",
-      "reason": "multi_az turns off",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "multi_az",
-          "text": "true -> false"
-        }
-      ]
-    },
-    {
-      "rule": "backup-disabled",
-      "severity": "high",
-      "resource": "aws_dynamodb_table.no_pitr",
-      "title": "Backups disabled",
-      "reason": "point_in_time_recovery[0].enabled removes the way back after data loss",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "point_in_time_recovery[0].enabled",
-          "text": "true -> false"
-        }
-      ]
-    },
-    {
       "rule": "stateful-data-loss",
       "severity": "high",
       "resource": "aws_dynamodb_table.tainted",
       "title": "Data store replaced",
-      "reason": "aws_dynamodb_table holds data; Terraform plans a new one, existing data is lost",
+      "reason": "aws_dynamodb_table holds data; Terraform plans a new one, existing data cannot be recovered",
       "confidence": "high",
       "evidence": [
         {
@@ -759,7 +399,7 @@
       "severity": "high",
       "resource": "aws_ebs_volume.data",
       "title": "Data store replaced",
-      "reason": "aws_ebs_volume holds data; size forces a new one, existing data is lost",
+      "reason": "aws_ebs_volume holds data; size forces a new one, existing data cannot be recovered",
       "confidence": "high",
       "evidence": [
         {
@@ -781,11 +421,11 @@
       ]
     },
     {
-      "rule": "reduce-capacity",
+      "rule": "encryption-disabled",
       "severity": "high",
-      "resource": "aws_ecs_service.shrink",
-      "title": "Capacity reduced",
-      "reason": "desired_count drops by 70% (threshold 30%)",
+      "resource": "aws_ebs_volume.plain",
+      "title": "Encryption disabled",
+      "reason": "encrypted: data is no longer encrypted",
       "confidence": "high",
       "evidence": [
         {
@@ -794,102 +434,128 @@
         },
         {
           "label": "environment",
-          "text": "staging"
+          "text": "production"
         },
         {
           "label": "dependents",
           "text": "0 direct, 0 indirect"
         },
         {
-          "label": "desired_count",
-          "text": "10 -> 3"
-        }
-      ]
-    },
-    {
-      "rule": "remove-redundancy",
-      "severity": "high",
-      "resource": "aws_eks_node_group.pending_subnets",
-      "title": "Redundancy may drop",
-      "reason": "subnet_ids spans 2 entries now and is unknown until apply",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "subnet_ids",
-          "text": "2 -> (known after apply)"
-        }
-      ]
-    },
-    {
-      "rule": "remove-redundancy",
-      "severity": "high",
-      "resource": "aws_eks_node_group.unknown_then_drop",
-      "title": "Redundancy may drop",
-      "reason": "availability_zones spans 2 entries now and is unknown until apply",
-      "confidence": "low",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "availability_zones",
-          "text": "2 -> (known after apply)"
-        }
-      ]
-    },
-    {
-      "rule": "remove-redundancy",
-      "severity": "high",
-      "resource": "aws_eks_node_group.unknown_then_drop",
-      "title": "Redundancy removed",
-      "reason": "subnet_ids drops from 2 entries to 1",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "subnet_ids",
-          "text": "2 -> 1"
+          "label": "encrypted",
+          "text": "true -> false"
         }
       ]
     },
     {
       "rule": "backup-disabled",
-      "severity": "high",
+      "severity": "medium",
+      "resource": "aws_db_instance.no_backups",
+      "title": "Backups disabled",
+      "reason": "backup_retention_period: removes the way back after data loss",
+      "confidence": "high",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "backup_retention_period",
+          "text": "7 -> 0"
+        }
+      ]
+    },
+    {
+      "rule": "backup-disabled",
+      "severity": "medium",
+      "resource": "aws_db_instance.pending_backups",
+      "title": "Backups may be disabled",
+      "reason": "backup_retention_period unknown until apply",
+      "confidence": "low",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "backup_retention_period",
+          "text": "7 -> (known after apply)"
+        }
+      ]
+    },
+    {
+      "rule": "backup-disabled",
+      "severity": "medium",
+      "resource": "aws_dynamodb_table.no_pitr",
+      "title": "Backups disabled",
+      "reason": "point_in_time_recovery[0].enabled: point-in-time recovery turns off",
+      "confidence": "high",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "point_in_time_recovery[0].enabled",
+          "text": "true -> false"
+        }
+      ]
+    },
+    {
+      "rule": "encryption-disabled",
+      "severity": "medium",
+      "resource": "aws_efs_file_system.pending",
+      "title": "Encryption may be disabled",
+      "reason": "encrypted unknown until apply",
+      "confidence": "low",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "encrypted",
+          "text": "true -> (known after apply)"
+        }
+      ]
+    },
+    {
+      "rule": "backup-disabled",
+      "severity": "medium",
       "resource": "aws_rds_cluster.no_snapshot",
       "title": "Backups disabled",
-      "reason": "skip_final_snapshot removes the way back after data loss",
+      "reason": "skip_final_snapshot: a delete would take no final snapshot",
       "confidence": "high",
       "evidence": [
         {
@@ -912,7 +578,7 @@
     },
     {
       "rule": "s3-public-access-weakened",
-      "severity": "high",
+      "severity": "medium",
       "resource": "aws_s3_account_public_access_block.pending",
       "title": "S3 public access block may weaken",
       "reason": "1 public access guard(s) unknown until apply",
@@ -938,7 +604,7 @@
     },
     {
       "rule": "s3-public-access-weakened",
-      "severity": "high",
+      "severity": "medium",
       "resource": "aws_s3_bucket_public_access_block.flag_off",
       "title": "S3 public access block weakened",
       "reason": "1 public access guard(s) turn off",
@@ -964,7 +630,7 @@
     },
     {
       "rule": "s3-public-access-weakened",
-      "severity": "high",
+      "severity": "medium",
       "resource": "aws_s3_bucket_public_access_block.removed",
       "title": "S3 public access block removed",
       "reason": "deleting the block turns off 1 public access guard(s)",
@@ -993,72 +659,16 @@
       ]
     },
     {
-      "rule": "replace-resource",
-      "severity": "medium",
-      "resource": "aws_db_instance.engine_swap",
-      "title": "Resource replaced",
-      "reason": "engine, storage.type cannot be updated in place",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "order",
-          "text": "destroy before create: unavailable until the new one is up"
-        },
-        {
-          "label": "engine",
-          "text": "\"mysql\" -> \"postgres\""
-        }
-      ]
-    },
-    {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "aws_vpc.main",
-      "title": "Wide blast radius",
-      "reason": "12 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "12 direct, 0 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "aws_subnet.part[0], aws_subnet.part[10], aws_subnet.part[11], aws_subnet.part[1], aws_subnet.part[2], aws_subnet.part[3], aws_subnet.part[4], aws_subnet.part[5], aws_subnet.part[6], aws_subnet.part[7] and 2 more"
-        }
-      ]
-    },
-    {
-      "rule": "replace-resource",
+      "rule": "reduce-capacity",
       "severity": "low",
-      "resource": "aws_dynamodb_table.tainted",
-      "title": "Resource replaced",
-      "reason": "Terraform plans replacement (replace_because_tainted)",
-      "confidence": "high",
+      "resource": "aws_autoscaling_group.mixed_capacity",
+      "title": "Capacity may drop",
+      "reason": "desired_capacity is unknown until apply",
+      "confidence": "low",
       "evidence": [
         {
           "label": "action",
-          "text": "REPLACE (delete, create)"
+          "text": "UPDATE"
         },
         {
           "label": "environment",
@@ -1069,22 +679,22 @@
           "text": "0 direct, 0 indirect"
         },
         {
-          "label": "order",
-          "text": "destroy before create: unavailable until the new one is up"
+          "label": "desired_capacity",
+          "text": "4 -> (known after apply)"
         }
       ]
     },
     {
-      "rule": "replace-resource",
+      "rule": "remove-redundancy",
       "severity": "low",
-      "resource": "aws_ebs_volume.data",
-      "title": "Resource replaced",
-      "reason": "size cannot be updated in place",
+      "resource": "aws_autoscaling_group.one_zone",
+      "title": "Redundancy removed",
+      "reason": "availability_zones drops from 3 entries to 1",
       "confidence": "high",
       "evidence": [
         {
           "label": "action",
-          "text": "REPLACE (delete, create)"
+          "text": "UPDATE"
         },
         {
           "label": "environment",
@@ -1095,12 +705,138 @@
           "text": "0 direct, 0 indirect"
         },
         {
-          "label": "order",
-          "text": "destroy before create: unavailable until the new one is up"
+          "label": "availability_zones",
+          "text": "3 -> 1"
+        }
+      ]
+    },
+    {
+      "rule": "remove-redundancy",
+      "severity": "low",
+      "resource": "aws_db_instance.pending_az",
+      "title": "Redundancy may be disabled",
+      "reason": "multi_az is unknown until apply",
+      "confidence": "low",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
         },
         {
-          "label": "size",
-          "text": "100 -> 50"
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "multi_az",
+          "text": "true -> (known after apply)"
+        }
+      ]
+    },
+    {
+      "rule": "remove-redundancy",
+      "severity": "low",
+      "resource": "aws_db_instance.single_az",
+      "title": "Redundancy disabled",
+      "reason": "multi_az turns off",
+      "confidence": "high",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "multi_az",
+          "text": "true -> false"
+        }
+      ]
+    },
+    {
+      "rule": "reduce-capacity",
+      "severity": "low",
+      "resource": "aws_ecs_service.shrink",
+      "title": "Capacity reduced",
+      "reason": "desired_count drops from 10 to 3, by 70% (threshold 30%)",
+      "confidence": "high",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "staging"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "desired_count",
+          "text": "10 -> 3"
+        }
+      ]
+    },
+    {
+      "rule": "remove-redundancy",
+      "severity": "low",
+      "resource": "aws_eks_node_group.pending_subnets",
+      "title": "Redundancy may drop",
+      "reason": "subnet_ids spans 2 entries now and is unknown until apply",
+      "confidence": "low",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "subnet_ids",
+          "text": "2 -> (known after apply)"
+        }
+      ]
+    },
+    {
+      "rule": "remove-redundancy",
+      "severity": "low",
+      "resource": "aws_eks_node_group.unknown_then_drop",
+      "title": "Redundancy removed",
+      "reason": "subnet_ids drops from 2 entries to 1",
+      "confidence": "high",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "UPDATE"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "subnet_ids",
+          "text": "2 -> 1"
         }
       ]
     },
@@ -1127,32 +863,6 @@
         {
           "label": "order",
           "text": "destroy before create: unavailable until the new one is up"
-        }
-      ]
-    },
-    {
-      "rule": "replace-resource",
-      "severity": "low",
-      "resource": "aws_instance.requested",
-      "title": "Resource replaced",
-      "reason": "Terraform plans replacement (replace_by_request)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (create, delete)"
-        },
-        {
-          "label": "environment",
-          "text": "not set"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "order",
-          "text": "create before destroy"
         }
       ]
     },
@@ -1248,7 +958,7 @@
       "resource": "aws_db_instance.engine_swap",
       "title": "Sensitive value changes",
       "reason": "a secret or credential changes; dependents must pick up the new value",
-      "confidence": "high",
+      "confidence": "low",
       "evidence": [
         {
           "label": "action",
@@ -1265,6 +975,32 @@
         {
           "label": "paths",
           "text": "api_token, password"
+        }
+      ]
+    },
+    {
+      "rule": "replace-resource",
+      "severity": "info",
+      "resource": "aws_instance.requested",
+      "title": "Resource replaced",
+      "reason": "replacement requested (replace_by_request)",
+      "confidence": "high",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "REPLACE (create, delete)"
+        },
+        {
+          "label": "environment",
+          "text": "not set"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "order",
+          "text": "create before destroy"
         }
       ]
     }
@@ -1346,14 +1082,13 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 10,
         "confidence": "low",
         "factors": [
-          "+40 high finding (reduce-capacity)"
+          "+10 low finding (reduce-capacity)"
         ]
       },
       "findings": [
-        "reduce-capacity",
         "reduce-capacity"
       ]
     },
@@ -1405,10 +1140,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 10,
         "confidence": "high",
         "factors": [
-          "+40 high finding (remove-redundancy)"
+          "+10 low finding (remove-redundancy)"
         ]
       },
       "findings": [
@@ -1449,16 +1184,8 @@
         "direct": [],
         "indirect": []
       },
-      "score": {
-        "value": 40,
-        "confidence": "low",
-        "factors": [
-          "+40 high finding (reduce-capacity)"
-        ]
-      },
-      "findings": [
-        "reduce-capacity"
-      ]
+      "score": null,
+      "findings": []
     },
     {
       "address": "aws_autoscaling_group.second_list",
@@ -1494,16 +1221,8 @@
         "direct": [],
         "indirect": []
       },
-      "score": {
-        "value": 40,
-        "confidence": "high",
-        "factors": [
-          "+40 high finding (remove-redundancy)"
-        ]
-      },
-      "findings": [
-        "remove-redundancy"
-      ]
+      "score": null,
+      "findings": []
     },
     {
       "address": "aws_db_instance.engine_swap",
@@ -1579,7 +1298,6 @@
       },
       "findings": [
         "stateful-data-loss",
-        "replace-resource",
         "sensitive-value-changed"
       ]
     },
@@ -1663,10 +1381,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 25,
         "confidence": "high",
         "factors": [
-          "+40 high finding (backup-disabled)"
+          "+25 medium finding (backup-disabled)"
         ]
       },
       "findings": [
@@ -1708,10 +1426,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 10,
         "confidence": "low",
         "factors": [
-          "+40 high finding (remove-redundancy)"
+          "+10 low finding (remove-redundancy)"
         ]
       },
       "findings": [
@@ -1753,10 +1471,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 25,
         "confidence": "low",
         "factors": [
-          "+40 high finding (backup-disabled)"
+          "+25 medium finding (backup-disabled)"
         ]
       },
       "findings": [
@@ -1798,10 +1516,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 10,
         "confidence": "high",
         "factors": [
-          "+40 high finding (remove-redundancy)"
+          "+10 low finding (remove-redundancy)"
         ]
       },
       "findings": [
@@ -1843,10 +1561,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 25,
         "confidence": "high",
         "factors": [
-          "+40 high finding (backup-disabled)"
+          "+25 medium finding (backup-disabled)"
         ]
       },
       "findings": [
@@ -1883,8 +1601,7 @@
         ]
       },
       "findings": [
-        "stateful-data-loss",
-        "replace-resource"
+        "stateful-data-loss"
       ]
     },
     {
@@ -1931,8 +1648,7 @@
         ]
       },
       "findings": [
-        "stateful-data-loss",
-        "replace-resource"
+        "stateful-data-loss"
       ]
     },
     {
@@ -1983,10 +1699,10 @@
         "indirect": []
       },
       "score": {
-        "value": 70,
+        "value": 50,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (encryption-disabled)",
+          "+40 high finding (encryption-disabled)",
           "+10 production"
         ]
       },
@@ -2029,10 +1745,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 10,
         "confidence": "high",
         "factors": [
-          "+40 high finding (reduce-capacity)"
+          "+10 low finding (reduce-capacity)"
         ]
       },
       "findings": [
@@ -2074,10 +1790,10 @@
         "indirect": []
       },
       "score": {
-        "value": 60,
+        "value": 25,
         "confidence": "low",
         "factors": [
-          "+60 critical finding (encryption-disabled)"
+          "+25 medium finding (encryption-disabled)"
         ]
       },
       "findings": [
@@ -2132,10 +1848,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 10,
         "confidence": "low",
         "factors": [
-          "+40 high finding (remove-redundancy)"
+          "+10 low finding (remove-redundancy)"
         ]
       },
       "findings": [
@@ -2204,14 +1920,13 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
-        "confidence": "low",
+        "value": 10,
+        "confidence": "high",
         "factors": [
-          "+40 high finding (remove-redundancy)"
+          "+10 low finding (remove-redundancy)"
         ]
       },
       "findings": [
-        "remove-redundancy",
         "remove-redundancy"
       ]
     },
@@ -2294,10 +2009,10 @@
         "indirect": []
       },
       "score": {
-        "value": 25,
+        "value": 15,
         "confidence": "high",
         "factors": [
-          "+10 low finding (replace-resource)",
+          "+0 info finding (replace-resource)",
           "+15 replace: the old object is destroyed"
         ]
       },
@@ -2662,10 +2377,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 25,
         "confidence": "high",
         "factors": [
-          "+40 high finding (backup-disabled)"
+          "+25 medium finding (backup-disabled)"
         ]
       },
       "findings": [
@@ -2752,10 +2467,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 25,
         "confidence": "low",
         "factors": [
-          "+40 high finding (s3-public-access-weakened)"
+          "+25 medium finding (s3-public-access-weakened)"
         ]
       },
       "findings": [
@@ -2786,13 +2501,12 @@
         "value": 85,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (destroy-production-resource)",
+          "+60 critical finding (stateful-data-loss)",
           "+15 delete: the old object is destroyed",
           "+10 production"
         ]
       },
       "findings": [
-        "destroy-production-resource",
         "stateful-data-loss"
       ]
     },
@@ -2839,13 +2553,12 @@
         "value": 85,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (destroy-production-resource)",
+          "+60 critical finding (stateful-data-loss)",
           "+15 delete: the old object is destroyed",
           "+10 production"
         ]
       },
       "findings": [
-        "destroy-production-resource",
         "stateful-data-loss"
       ]
     },
@@ -2884,10 +2597,10 @@
         "indirect": []
       },
       "score": {
-        "value": 40,
+        "value": 25,
         "confidence": "high",
         "factors": [
-          "+40 high finding (s3-public-access-weakened)"
+          "+25 medium finding (s3-public-access-weakened)"
         ]
       },
       "findings": [
@@ -2913,10 +2626,10 @@
         "indirect": []
       },
       "score": {
-        "value": 55,
+        "value": 40,
         "confidence": "high",
         "factors": [
-          "+40 high finding (s3-public-access-weakened)",
+          "+25 medium finding (s3-public-access-weakened)",
           "+15 delete: the old object is destroyed"
         ]
       },
@@ -3709,16 +3422,15 @@
         "indirect": []
       },
       "score": {
-        "value": 55,
+        "value": 40,
         "confidence": "high",
         "factors": [
-          "+25 medium finding (wide-blast-radius)",
+          "+10 low finding (replace-resource)",
           "+15 replace: the old object is destroyed",
           "+15 12 dependent resource(s)"
         ]
       },
       "findings": [
-        "wide-blast-radius",
         "replace-resource"
       ]
     },

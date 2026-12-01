@@ -183,6 +183,8 @@ do_not_mutate = [
     "src/tfdiff/cli.py",
     "src/tfdiff/config.py",
     "src/tfdiff/model/*",
+    # data built at import, before mutmut can switch a mutant on; the rule tests read it
+    "src/tfdiff/rules/aws/catalog.py",
     "src/tfdiff/report/*",
     "src/tfdiff/terraform/*",
 ]

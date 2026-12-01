@@ -50,13 +50,18 @@ def test_sarif_matches_2_1_0_schema(case: Path) -> None:
 SAFE = plan_text(
     resource_change("aws_lb.web", before={"idle_timeout": 60}, after={"idle_timeout": 30})
 )
+PROD = {"Environment": "production"}
 CAPACITY = plan_text(
     resource_change(
         "aws_autoscaling_group.web",
-        before={"min_size": 6, "desired_capacity": 6},
-        after={"min_size": 2, "desired_capacity": 2},
+        before={"desired_capacity": 6, "tags": PROD},
+        after={"desired_capacity": 2, "tags": PROD},
     )
 )
+PUBLIC_CHANGE = resource_change(
+    "aws_db_instance.db", before={"publicly_accessible": False}, after={"publicly_accessible": True}
+)
+PUBLIC = plan_text(PUBLIC_CHANGE)
 DANGEROUS = plan_text(
     resource_change("aws_instance.logs", actions=("delete",), before={"bucket": "logs"})
 )
@@ -94,7 +99,8 @@ def test_suppressed_findings_match_both_schemas() -> None:
         (DANGEROUS, None, [], cli.Exit.SUCCESS),
         (DANGEROUS, None, ["--environment", "production"], cli.Exit.POLICY_VIOLATION),
         (DANGEROUS, "environment: production\n", [], cli.Exit.POLICY_VIOLATION),
-        (DANGEROUS, "environment: production\nfail_on: critical\n", [], cli.Exit.POLICY_VIOLATION),
+        (DANGEROUS, "environment: production\nfail_on: critical\n", [], cli.Exit.SUCCESS),
+        (PUBLIC, "fail_on: critical\n", [], cli.Exit.POLICY_VIOLATION),
         (
             DANGEROUS,
             "environment: production\nrules:\n  destroy-production-resource:\n    enabled: false\n",
@@ -131,6 +137,7 @@ def test_suppressed_findings_match_both_schemas() -> None:
         "no-environment",
         "prod-flag",
         "prod-config",
+        "high-passes-critical",
         "fail-on-critical",
         "rule-disabled",
         "bad-json",
@@ -168,9 +175,9 @@ UNKNOWN_CAPACITY = plan_text(
     resource_change(
         "aws_autoscaling_group.web",
         actions=("delete", "create"),
-        before={"min_size": 6},
-        after={},
-        after_unknown={"min_size": True},
+        before={"desired_capacity": 6, "tags": PROD},
+        after={"tags": PROD},
+        after_unknown={"desired_capacity": True},
     )
 )
 
@@ -192,7 +199,7 @@ def test_low_confidence_findings_fail_only_when_asked(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # the replaced group's min_size is unknown until apply: a HIGH finding with low confidence
+    # the replaced group's desired_capacity is unknown until apply: high, with low confidence
     monkeypatch.chdir(tmp_path)
     Path("plan.json").write_text(UNKNOWN_CAPACITY, encoding="utf-8")
     if config is not None:
@@ -228,16 +235,9 @@ def test_unexpected_error_exits_4(
 
 
 def test_sarif_keeps_the_most_severe_results_github_accepts() -> None:
-    # min_size and desired_capacity 6 -> 2: two high findings; the public database: one critical
-    plan = plan_text(
-        _shrink("aws_autoscaling_group.web", 6, 2),
-        resource_change(
-            "aws_db_instance.db",
-            before={"publicly_accessible": False},
-            after={"publicly_accessible": True},
-        ),
-    )
-    report = analyze(parse(plan), Settings())
+    # the shrinking group: two high findings; the public database: one critical
+    plan = plan_text(_shrink("aws_autoscaling_group.web", 6, 2), PUBLIC_CHANGE)
+    report = analyze(parse(plan), Settings(environment="production"))
     # 3 x 8334 = 25002 + 1 suppressed: the suppressed critical goes first, then two high
     muted = Suppressed(report.findings[0], "accepted", None)
     many = replace(
@@ -258,7 +258,7 @@ def test_sarif_keeps_the_most_severe_results_github_accepts() -> None:
 
 
 def _fingerprints(*changes: dict[str, object]) -> list[str]:
-    report = analyze(parse(plan_text(*changes)), Settings())
+    report = analyze(parse(plan_text(*changes)), Settings(environment="production"))
     results = json.loads(sarif.render(report, "plan.json"))["runs"][0]["results"]
     return [result["partialFingerprints"]["tfdiffFinding/v2"] for result in results]
 
@@ -266,8 +266,8 @@ def _fingerprints(*changes: dict[str, object]) -> list[str]:
 def _shrink(address: str, before: int, after: int) -> dict[str, object]:
     return resource_change(
         address,
-        before={"min_size": before, "desired_capacity": before},
-        after={"min_size": after, "desired_capacity": after},
+        before={"desired_capacity": before, "vpc_zone_identifier": ["subnet-a", "subnet-b"]},
+        after={"desired_capacity": after, "vpc_zone_identifier": ["subnet-a"]},
     )
 
 
@@ -324,8 +324,8 @@ def test_plan_encodings_windows_shells_write(tmp_path: Path, encoding: str, code
     # terraform writes non-ASCII unescaped; a changed tag carries it into the report
     raw = resource_change(
         "aws_autoscaling_group.web",
-        before={"desired_capacity": 6, "tags": {"Owner": "Пётр"}},
-        after={"desired_capacity": 1, "tags": {"Owner": "Анна"}},
+        before={"desired_capacity": 6, "tags": {"Owner": "Пётр", **PROD}},
+        after={"desired_capacity": 1, "tags": {"Owner": "Анна", **PROD}},
     )
     plan = json.dumps(json.loads(plan_text(raw)), ensure_ascii=False)
     path = tmp_path / "plan.json"
@@ -422,29 +422,29 @@ def test_markdown_keeps_odd_for_each_keys_inside_their_cell() -> None:
             Settings(environment="production"),
         )
     )
-    (row,) = [line for line in text.splitlines() if line.startswith("| **CRITICAL**")]
+    (row,) = [line for line in text.splitlines() if line.startswith("| **HIGH**")]
     # five unescaped pipes: four cells
     assert len(re.findall(r"(?<!\\)\|", row)) == 5, row
     assert "<summary><code>aws_instance.logs[&quot;a|&lt;b&gt;&amp;c&quot;]</code>" in text
 
 
 def test_markdown_table_counts_findings_that_read_the_same() -> None:
+    # a type outside the catalog, judged by two capacity-like names
     plan = plan_text(
         resource_change(
-            "aws_autoscaling_group.web",
-            before={"min_size": 4, "desired_capacity": 4, "max_size": 4},
-            after={"min_size": 1, "desired_capacity": 1, "max_size": 1},
+            "example_cluster.web",
+            before={"node_count": 4, "instance_count": 4},
+            after={"node_count": 1, "instance_count": 1},
         )
     )
-    text = markdown.render(analyze(parse(plan), Settings()))
+    text = markdown.render(analyze(parse(plan), Settings(environment="production")))
     rows = [line for line in text.splitlines() if line.startswith("| **HIGH**")]
     assert rows == [
-        "| **HIGH** | `aws_autoscaling_group.web` | Capacity reduced (`reduce-capacity`) x2 "
-        "| high |"
+        "| **HIGH** | `example_cluster.web` | Capacity reduced (`reduce-capacity`) x2 | low |"
     ]
     # the details still tell the two apart
-    assert "desired\\_capacity drops by 75%" in text
-    assert "min\\_size drops by 75%" in text
+    assert "node\\_count drops from 4 to 1" in text
+    assert "instance\\_count drops from 4 to 1" in text
 
 
 def test_markdown_text_from_the_plan_cannot_ping_link_or_embed() -> None:

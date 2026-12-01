@@ -124,17 +124,15 @@ def test_plan_piped_from_show_json(planned: tuple[str, Path], recorded: str) -> 
 
 def test_dangerous_change_is_flagged(recorded: str) -> None:
     report = analyze(parse(recorded), Settings(environment="production"))
-    found = {(finding.rule, finding.address) for finding in report.findings}
+    found = sorted((finding.rule, finding.address) for finding in report.findings)
     # no remove-redundancy: the replaced database keeps 2 known subnets in `input`; its computed
-    # `output` mirror goes unknown on replace and is no evidence
-    assert found == {
+    # `output` mirror goes unknown on replace and is no evidence. Workers 3 -> 1 is one finding
+    # on the first instance gone; no wide-blast-radius: the dependents are only updated
+    assert found == [
         ("destroy-production-resource", "module.app.terraform_data.worker[1]"),
-        ("destroy-production-resource", "module.app.terraform_data.worker[2]"),
         ("destroy-production-resource", 'module.network.terraform_data.subnet["zone-c"]'),
         ("destroy-production-resource", "terraform_data.cache[0]"),
         ("replace-resource", "module.database.terraform_data.primary"),
         ("sensitive-value-changed", "module.database.terraform_data.primary"),
-        ("wide-blast-radius", "module.database.terraform_data.primary"),
-        ("wide-blast-radius", 'module.network.terraform_data.subnet["zone-c"]'),
-    }
+    ]
     assert "CANARY" not in repr(report)

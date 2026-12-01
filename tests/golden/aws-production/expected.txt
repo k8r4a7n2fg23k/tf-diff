@@ -4,7 +4,7 @@ Environment   production
 Version       Terraform 1.16.0 (plan format 1.2)
 Resources     12 inspected, 10 changed, 0 ignored
 Changes       1 create, 7 update, 1 delete, 1 replace
-Risk          5 critical, 2 high, 1 medium, 0 low, 1 info
+Risk          4 critical, 2 high, 0 medium, 0 low, 1 info
 warning: 1 resource(s), module call(s) or output(s) read locals (aws_cloudwatch_log_group.app): the plan JSON does not say what a local refers to, so dependencies through them are missing and blast radius may be low
 ────────────────────────────────────────────────────────────────────────
 
@@ -13,18 +13,11 @@ CRITICAL aws_s3_bucket.audit_logs
   why           the resource was removed from configuration
   blast radius  0 direct, 0 indirect
   score         85/100, confidence high
-                +60 critical finding (destroy-production-resource)
+                +60 critical finding (stateful-data-loss)
                 +15 delete: the old object is destroyed
                 +10 production
-  CRITICAL destroy-production-resource  Production resource destroyed
-             aws_s3_bucket is deleted in a production environment
-             confidence high
-             action: DELETE
-             environment: production
-             dependents: 0 direct, 0 indirect
-             terraform reason: delete_because_no_resource_config
   CRITICAL stateful-data-loss  Data store deleted
-             aws_s3_bucket holds data; it is removed, existing data is lost
+             aws_s3_bucket holds data; it is removed, existing data cannot be recovered
              confidence high
              action: DELETE
              environment: production
@@ -75,19 +68,11 @@ CRITICAL module.database.aws_db_instance.primary
                 +10 production
                 +12 4 dependent resource(s)
   CRITICAL stateful-data-loss  Data store replaced
-             aws_db_instance holds data; storage_type forces a new one, existing data is lost
+             aws_db_instance holds data; storage_type forces a new one, existing data cannot be recovered
              confidence high
              action: REPLACE (delete, create)
              environment: production
              dependents: 3 direct, 1 indirect
-             storage_type: "gp2" -> "io2"
-  MEDIUM   replace-resource  Resource replaced
-             storage_type cannot be updated in place
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 3 direct, 1 indirect
-             order: destroy before create: unavailable until the new one is up
              storage_type: "gp2" -> "io2"
   INFO     sensitive-value-changed  Sensitive value changes
              a secret or credential changes; dependents must pick up the new value
@@ -121,7 +106,7 @@ HIGH     module.api.aws_ecs_service.api
                 +40 high finding (reduce-capacity)
                 +10 production
   HIGH     reduce-capacity  Capacity reduced
-             desired_count drops by 67% (threshold 30%)
+             desired_count drops from 6 to 2, by 67% (threshold 30%)
              confidence high
              action: UPDATE
              environment: production

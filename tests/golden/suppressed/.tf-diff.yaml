@@ -1,5 +1,5 @@
 suppress:
-  - rule: replace-resource
+  - rule: stateful-data-loss
     resource: module.database.aws_db_instance.primary
     reason: blue/green cutover, approved in CHG-1234
     until: 2027-03-01

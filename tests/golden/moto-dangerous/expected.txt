@@ -4,7 +4,7 @@ Environment   production
 Version       Terraform 1.16.6 (plan format 1.2)
 Resources     18 inspected, 11 changed, 0 ignored
 Changes       7 update, 4 replace
-Risk          5 critical, 9 high, 4 medium, 0 low, 0 info
+Risk          3 critical, 9 high, 1 medium, 0 low, 0 info
 ────────────────────────────────────────────────────────────────────────
 
 CRITICAL module.compute.aws_ebs_volume.scratch
@@ -14,30 +14,22 @@ CRITICAL module.compute.aws_ebs_volume.scratch
   why           8 attribute(s) known only after apply
   blast radius  0 direct, 0 indirect
   score         85/100, confidence high
-                +60 critical finding (encryption-disabled)
+                +60 critical finding (stateful-data-loss)
                 +15 replace: the old object is destroyed
                 +10 production
-  CRITICAL encryption-disabled  Encryption disabled
-             encrypted turns off
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 0 direct, 0 indirect
-             encrypted: true -> false
   CRITICAL stateful-data-loss  Data store replaced
-             aws_ebs_volume holds data; encrypted forces a new one, existing data is lost
+             aws_ebs_volume holds data; encrypted forces a new one, existing data cannot be recovered
              confidence high
              action: REPLACE (delete, create)
              environment: production
              dependents: 0 direct, 0 indirect
              encrypted: true -> false
-  MEDIUM   replace-resource  Resource replaced
-             encrypted cannot be updated in place
+  HIGH     encryption-disabled  Encryption disabled
+             encrypted: data is no longer encrypted
              confidence high
              action: REPLACE (delete, create)
              environment: production
              dependents: 0 direct, 0 indirect
-             order: destroy before create: unavailable until the new one is up
              encrypted: true -> false
 
 CRITICAL module.data.aws_db_instance.orders
@@ -48,17 +40,10 @@ CRITICAL module.data.aws_db_instance.orders
   why           41 attribute(s) known only after apply
   blast radius  1 direct, 1 indirect
   score         91/100, confidence high
-                +60 critical finding (encryption-disabled)
+                +60 critical finding (public-database)
                 +15 replace: the old object is destroyed
                 +10 production
                 +6 2 dependent resource(s)
-  CRITICAL encryption-disabled  Encryption disabled
-             storage_encrypted turns off
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 1 direct, 1 indirect
-             storage_encrypted: true -> false
   CRITICAL public-database  Database becomes publicly accessible
              publicly_accessible turns on: the endpoint resolves to a public IP
              confidence high
@@ -67,20 +52,21 @@ CRITICAL module.data.aws_db_instance.orders
              dependents: 1 direct, 1 indirect
              publicly_accessible: false -> true
   HIGH     backup-disabled  Backups disabled
-             backup_retention_period removes the way back after data loss
+             backup_retention_period: removes the way back after data loss; skip_final_snapshot: a delete would take no final snapshot
              confidence high
              action: REPLACE (delete, create)
              environment: production
              dependents: 1 direct, 1 indirect
              backup_retention_period: 7 -> 0
-  HIGH     backup-disabled  Backups disabled
-             skip_final_snapshot removes the way back after data loss
+             skip_final_snapshot: false -> true
+  HIGH     encryption-disabled  Encryption disabled
+             storage_encrypted: data is no longer encrypted
              confidence high
              action: REPLACE (delete, create)
              environment: production
              dependents: 1 direct, 1 indirect
-             skip_final_snapshot: false -> true
-  HIGH     remove-redundancy  Multi-AZ disabled
+             storage_encrypted: true -> false
+  HIGH     remove-redundancy  Redundancy disabled
              multi_az turns off
              confidence high
              action: REPLACE (delete, create)
@@ -88,21 +74,13 @@ CRITICAL module.data.aws_db_instance.orders
              dependents: 1 direct, 1 indirect
              multi_az: true -> false
   HIGH     stateful-data-loss  Data store replaced
-             aws_db_instance holds data; storage_encrypted forces a new one, but skip_final_snapshot = false: the provider refuses to delete it without final_snapshot_identifier
+             aws_db_instance holds data; storage_encrypted forces a new one, but skip_final_snapshot = false: a final snapshot is taken first, or the delete fails without final_snapshot_identifier
              confidence high
              action: REPLACE (delete, create)
              environment: production
              dependents: 1 direct, 1 indirect
              storage_encrypted: true -> false
              skip_final_snapshot: false
-  MEDIUM   replace-resource  Resource replaced
-             storage_encrypted cannot be updated in place
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 1 direct, 1 indirect
-             order: destroy before create: unavailable until the new one is up
-             storage_encrypted: true -> false
 
 CRITICAL module.network.aws_security_group_rule.ssh
   action        REPLACE (delete, create)
@@ -121,14 +99,6 @@ CRITICAL module.network.aws_security_group_rule.ssh
              environment: production
              dependents: 0 direct, 0 indirect
              ingress: tcp ports 22-22 from 0.0.0.0/0
-  MEDIUM   replace-resource  Resource replaced
-             cidr_blocks cannot be updated in place
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 0 direct, 0 indirect
-             order: destroy before create: unavailable until the new one is up
-             cidr_blocks[0]: "10.0.0.0/8" -> "0.0.0.0/0"
 
 HIGH     module.compute.aws_autoscaling_group.web
   action        UPDATE
@@ -138,19 +108,12 @@ HIGH     module.compute.aws_autoscaling_group.web
                 +40 high finding (reduce-capacity)
                 +10 production
   HIGH     reduce-capacity  Capacity reduced
-             desired_capacity drops by 67% (threshold 30%)
+             desired_capacity drops from 6 to 2, by 67% (threshold 30%)
              confidence high
              action: UPDATE
              environment: production
              dependents: 0 direct, 0 indirect
              desired_capacity: 6 -> 2
-  HIGH     reduce-capacity  Capacity reduced
-             min_size drops by 67% (threshold 30%)
-             confidence high
-             action: UPDATE
-             environment: production
-             dependents: 0 direct, 0 indirect
-             min_size: 3 -> 1
   HIGH     remove-redundancy  Redundancy removed
              vpc_zone_identifier drops from 3 entries to 1
              confidence high
@@ -167,7 +130,7 @@ HIGH     module.data.aws_dynamodb_table.orders
                 +40 high finding (backup-disabled)
                 +10 production
   HIGH     backup-disabled  Backups disabled
-             point_in_time_recovery[0].enabled removes the way back after data loss
+             point_in_time_recovery[0].enabled: point-in-time recovery turns off
              confidence high
              action: UPDATE
              environment: production

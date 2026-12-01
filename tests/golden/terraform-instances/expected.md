@@ -10,7 +10,7 @@
 |---|---|
 | critical | 0 |
 | high | 0 |
-| medium | 1 |
+| medium | 0 |
 | low | 2 |
 | info | 0 |
 
@@ -18,7 +18,6 @@
 
 | Severity | Resource | Finding | Confidence |
 |---|---|---|---|
-| **MEDIUM** | `terraform_data.nic["a"]` | Wide blast radius (`wide-blast-radius`) | high |
 | **LOW** | `terraform_data.disk[0]` | Resource replaced (`replace-resource`) | high |
 | **LOW** | `terraform_data.nic["a"]` | Resource replaced (`replace-resource`) | high |
 
@@ -28,7 +27,7 @@
 - why: 2 attribute(s) known only after apply
 - score factors: +10 low finding (replace-resource); +15 replace: the old object is destroyed; +9 3 dependent resource(s)
 
-**Resource replaced** (`replace-resource`): Terraform plans replacement (replace\_by\_request)
+**Resource replaced** (`replace-resource`): replacement requested (replace\_by\_request)
 - action: REPLACE (delete, create)
 - environment: not set
 - dependents: 3 direct, 0 indirect
@@ -36,19 +35,13 @@
 
 </details>
 
-<details><summary><code>terraform_data.nic[&quot;a&quot;]</code>: replace, score 55/100</summary>
+<details><summary><code>terraform_data.nic[&quot;a&quot;]</code>: replace, score 40/100</summary>
 
 - why: the provider cannot update it in place
 - why: triggers\_replace forces replacement
 - why: 1 attribute(s) change: input
 - why: 2 attribute(s) known only after apply
-- score factors: +25 medium finding (wide-blast-radius); +15 replace: the old object is destroyed; +15 5 dependent resource(s)
-
-**Wide blast radius** (`wide-blast-radius`): 5 resources depend on it (threshold 5)
-- action: REPLACE (delete, create)
-- environment: not set
-- dependents: 5 direct, 0 indirect
-- affected: terraform\_data.after, terraform\_data.all, terraform\_data.vm\["a"\], terraform\_data.vm\["b"\], terraform\_data.vm\["c"\]
+- score factors: +10 low finding (replace-resource); +15 replace: the old object is destroyed; +15 5 dependent resource(s)
 
 **Resource replaced** (`replace-resource`): triggers\_replace cannot be updated in place
 - action: REPLACE (delete, create)

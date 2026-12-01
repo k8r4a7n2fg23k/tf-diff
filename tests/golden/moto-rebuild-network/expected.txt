@@ -4,7 +4,7 @@ Environment   production
 Version       Terraform 1.16.6 (plan format 1.2)
 Resources     18 inspected, 10 changed, 0 ignored
 Changes       7 update, 3 replace
-Risk          0 critical, 3 high, 6 medium, 0 low, 0 info
+Risk          0 critical, 3 high, 3 medium, 0 low, 0 info
 ────────────────────────────────────────────────────────────────────────
 
 HIGH     module.compute.aws_autoscaling_group.web
@@ -52,6 +52,7 @@ HIGH     module.data.aws_db_subnet_group.main
              environment: production
              dependents: 1 direct, 2 indirect
              subnet_ids: 3 -> (known after apply)
+             type: aws_db_subnet_group is not in the catalog
 
 MEDIUM   module.network.aws_subnet.private["eu-west-1a"]
   action        REPLACE (delete, create)
@@ -72,13 +73,6 @@ MEDIUM   module.network.aws_subnet.private["eu-west-1a"]
              dependents: 3 direct, 2 indirect
              order: destroy before create: unavailable until the new one is up
              cidr_block: "10.20.0.0/24" -> "10.20.0.0/22"
-  MEDIUM   wide-blast-radius  Wide blast radius
-             5 resources depend on it (threshold 5)
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 3 direct, 2 indirect
-             affected: module.compute.aws_autoscaling_group.web, module.compute.aws_lb.web, module.data.aws_db_subnet_group.main, module.compute.aws_launch_template.web, module.data.aws_db_instance.orders
 
 MEDIUM   module.network.aws_subnet.private["eu-west-1b"]
   action        REPLACE (delete, create)
@@ -99,13 +93,6 @@ MEDIUM   module.network.aws_subnet.private["eu-west-1b"]
              dependents: 3 direct, 2 indirect
              order: destroy before create: unavailable until the new one is up
              cidr_block: "10.20.1.0/24" -> "10.20.4.0/22"
-  MEDIUM   wide-blast-radius  Wide blast radius
-             5 resources depend on it (threshold 5)
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 3 direct, 2 indirect
-             affected: module.compute.aws_autoscaling_group.web, module.compute.aws_lb.web, module.data.aws_db_subnet_group.main, module.compute.aws_launch_template.web, module.data.aws_db_instance.orders
 
 MEDIUM   module.network.aws_subnet.private["eu-west-1c"]
   action        REPLACE (delete, create)
@@ -126,13 +113,6 @@ MEDIUM   module.network.aws_subnet.private["eu-west-1c"]
              dependents: 3 direct, 2 indirect
              order: destroy before create: unavailable until the new one is up
              cidr_block: "10.20.2.0/24" -> "10.20.8.0/22"
-  MEDIUM   wide-blast-radius  Wide blast radius
-             5 resources depend on it (threshold 5)
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 3 direct, 2 indirect
-             affected: module.compute.aws_autoscaling_group.web, module.compute.aws_lb.web, module.data.aws_db_subnet_group.main, module.compute.aws_launch_template.web, module.data.aws_db_instance.orders
 
 Other changes
   update   module.compute.aws_launch_template.web

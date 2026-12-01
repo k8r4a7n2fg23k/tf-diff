@@ -1,4 +1,7 @@
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TypeAlias
 
 from tfdiff.model.enums import StrEnum
 from tfdiff.model.graph import Graph
@@ -15,8 +18,30 @@ class Action(StrEnum):
     FORGET = "forget"
 
 
+# an instance key: `[0]`, `["a"]`, a quoted key may hold `]`
+INDEX = r'\[(?:"(?:[^"\\]|\\.)*"|[^\]]*)\]'
+_INDEXES = re.compile(INDEX)
+
 # nothing assesses these; most of a large plan is no-op
 QUIET = frozenset({Action.NOOP, Action.READ})
+
+# What the configuration sets: each key maps to what is set under it, None to an expression, which
+# sets everything below it. Instances of a block are merged: a key set in one of them counts.
+Configured: TypeAlias = Mapping[str, "Configured | None"]
+
+
+def configures(tree: Configured, path: Path) -> bool:
+    """Whether `tree` sets the attribute at `path`; list indexes pass through."""
+    node: Configured | None = tree
+    for part in path:
+        if node is None:
+            return True
+        if isinstance(part, int):
+            continue
+        if part not in node:
+            return False
+        node = node[part]
+    return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,8 +64,8 @@ class Change:
     replace_paths: tuple[Path, ...]
     reason: str | None
     deposed: str | None
-    # top-level attributes the configuration sets; None when the plan does not say
-    configured: frozenset[str] | None
+    # None when the plan has no configuration
+    configured: Configured | None
 
     @property
     def address(self) -> str:
@@ -64,6 +89,12 @@ class Plan:
     terraform_version: str | None
     # "Terraform", "OpenTofu", or None when the plan does not say
     tool: str | None
+    # sorted by address, then deposed key: analysis relies on the order
     changes: tuple[Change, ...]
     graph: Graph
     warnings: tuple[str, ...]
+
+
+def config_address(address: str) -> str:
+    """`module.a["x"].aws_y.z[0]` -> `module.a.aws_y.z`."""
+    return _INDEXES.sub("", address)

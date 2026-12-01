@@ -13,7 +13,7 @@
               "id": "backup-disabled",
               "name": "backup-disabled",
               "shortDescription": {
-                "text": "Backup retention, final snapshot or point-in-time recovery is turned off"
+                "text": "Backup retention, final snapshot, point-in-time recovery, versioning or a backup plan is turned off or removed"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -30,13 +30,13 @@
               "id": "destroy-production-resource",
               "name": "destroy-production-resource",
               "shortDescription": {
-                "text": "Resource deleted in production"
+                "text": "Resource deleted in production (data stores and settings have their own rules)"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -47,13 +47,30 @@
               "id": "encryption-disabled",
               "name": "encryption-disabled",
               "shortDescription": {
-                "text": "Encryption flag goes from true to false"
+                "text": "Encryption is turned off, or a key is disabled; moving to the provider's key is low"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
+                "tags": [
+                  "terraform",
+                  "infrastructure"
+                ]
+              }
+            },
+            {
+              "id": "logging-disabled",
+              "name": "logging-disabled",
+              "shortDescription": {
+                "text": "Flow logs, access logs or an alarm is removed"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -64,7 +81,7 @@
               "id": "public-database",
               "name": "public-database",
               "shortDescription": {
-                "text": "RDS instance becomes publicly accessible"
+                "text": "Database becomes publicly accessible"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -81,7 +98,7 @@
               "id": "reduce-capacity",
               "name": "reduce-capacity",
               "shortDescription": {
-                "text": "Capacity attribute drops by the threshold percent or more"
+                "text": "Capacity drops by the threshold percent or more"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -98,7 +115,7 @@
               "id": "remove-redundancy",
               "name": "remove-redundancy",
               "shortDescription": {
-                "text": "Zone or subnet spread falls to one, or Multi-AZ is turned off"
+                "text": "Zone or subnet spread falls to one, or a failover setting is turned off"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -115,7 +132,7 @@
               "id": "replace-resource",
               "name": "replace-resource",
               "shortDescription": {
-                "text": "Resource is destroyed and recreated (medium in production, low elsewhere)"
+                "text": "Resource is destroyed and recreated: medium in production with downtime, low without"
               },
               "defaultConfiguration": {
                 "level": "warning"
@@ -132,7 +149,7 @@
               "id": "stateful-data-loss",
               "name": "stateful-data-loss",
               "shortDescription": {
-                "text": "Data store is deleted or replaced: critical in production, high elsewhere; one step lower when a final snapshot or deletion guard keeps the data"
+                "text": "Data store or records deleted or replaced: critical in production for data, one step lower when a guard keeps it"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -200,13 +217,13 @@
               "id": "wide-blast-radius",
               "name": "wide-blast-radius",
               "shortDescription": {
-                "text": "Destroyed or replaced resource has many dependents"
+                "text": "A replacement rebuilds many other resources with it"
               },
               "defaultConfiguration": {
-                "level": "warning"
+                "level": "error"
               },
               "properties": {
-                "security-severity": "5.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -218,86 +235,8 @@
       },
       "results": [
         {
-          "ruleId": "wide-blast-radius",
-          "ruleIndex": 11,
-          "level": "warning",
-          "message": {
-            "text": "module.database.terraform_data.primary: Wide blast radius. 6 resources depend on it (threshold 5)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.database.terraform_data.primary",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "9dbe901f797e4f575c1ee0ea58b044eede104bfe321e19d8491a101cd0560c35"
-          },
-          "properties": {
-            "severity": "medium",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: not set",
-              "dependents: 4 direct, 2 indirect",
-              "affected: module.app.terraform_data.api, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2], module.app.terraform_data.autoscaler, module.app.terraform_data.deployment"
-            ]
-          }
-        },
-        {
-          "ruleId": "wide-blast-radius",
-          "ruleIndex": 11,
-          "level": "warning",
-          "message": {
-            "text": "module.network.terraform_data.subnet[\"zone-c\"]: Wide blast radius. 7 resources depend on it (threshold 5)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.network.terraform_data.subnet[\"zone-c\"]",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "c97c45ca10cb737ed7f94b2608394aae9be617452a4c50a824e08f93f90aac40"
-          },
-          "properties": {
-            "severity": "medium",
-            "confidence": "high",
-            "evidence": [
-              "action: DELETE",
-              "environment: not set",
-              "dependents: 1 direct, 6 indirect",
-              "affected: module.database.terraform_data.primary, module.app.terraform_data.api, module.app.terraform_data.autoscaler, module.app.terraform_data.deployment, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2]"
-            ]
-          }
-        },
-        {
           "ruleId": "replace-resource",
-          "ruleIndex": 6,
+          "ruleIndex": 7,
           "level": "note",
           "message": {
             "text": "module.database.terraform_data.primary: Resource replaced. triggers_replace cannot be updated in place"
@@ -337,7 +276,7 @@
         },
         {
           "ruleId": "sensitive-value-changed",
-          "ruleIndex": 10,
+          "ruleIndex": 11,
           "level": "note",
           "message": {
             "text": "module.database.terraform_data.primary: Sensitive value changes. a secret or credential changes; dependents must pick up the new value"

@@ -69,10 +69,8 @@ def test_recorded_plan_configured_attributes(recorded: str) -> None:
     changes = {change.address: change for change in parse(recorded).changes}
     primary = changes["module.database.terraform_data.primary"]
     # `output` is computed: nothing in the configuration sets it
-    assert primary.configured == frozenset({"input", "triggers_replace"})
-    assert changes['module.network.terraform_data.subnet["zone-a"]'].configured == frozenset(
-        {"input"}
-    )
+    assert primary.configured == {"input": None, "triggers_replace": None}
+    assert changes['module.network.terraform_data.subnet["zone-a"]'].configured == {"input": None}
 
 
 def test_configured_attributes_need_the_configuration() -> None:
@@ -86,7 +84,7 @@ def test_configured_attributes_need_the_configuration() -> None:
 
     assert configured(None) is None
     assert configured({"root_module": {"resources": [other]}}) is None
-    assert configured({"root_module": {"resources": [bare]}}) == frozenset()
+    assert configured({"root_module": {"resources": [bare]}}) == {}
 
 
 @pytest.mark.parametrize(
@@ -113,7 +111,31 @@ def test_configured_attributes_by_config_address(
     configuration = {"root_module": {"module_calls": {"db": {"module": {"resources": [resource]}}}}}
     raw = resource_change(address, actions=("delete",), before={}, mode=mode, deposed=deposed)
     (change,) = parse(plan_text(raw, configuration=configuration)).changes
-    assert change.configured == frozenset({"password"})
+    assert change.configured == {"password": None}
+
+
+def test_configured_blocks_keep_their_nesting() -> None:
+    # two `rule` blocks set different attributes: either counts; an expression covers its subtree
+    raw = resource_change("aws_x.y")
+    resource = {
+        "address": "aws_x.y",
+        "mode": "managed",
+        "type": "aws_x",
+        "name": "y",
+        "expressions": {
+            "rule": [
+                {"port": {"constant_value": 22}},
+                {"cidr": {"references": ["var.cidr"]}, "options": [{"enabled": {}}]},
+            ],
+            "tags": {"constant_value": {"team": "core"}},
+        },
+    }
+    configuration = {"root_module": {"resources": [resource]}}
+    (change,) = parse(plan_text(raw, configuration=configuration)).changes
+    assert change.configured == {
+        "rule": {"port": None, "cidr": None, "options": {"enabled": None}},
+        "tags": None,
+    }
 
 
 def test_configured_expressions_must_be_an_object() -> None:
@@ -322,7 +344,7 @@ def test_validation_error_does_not_echo_plan_keys() -> None:
         # every attribute of the old object may come back
         (True, ((("a",), Unknown()), (("b",), Unknown()))),
         # a redacted object still shows which attributes it has
-        (False, ((("a",), Sensitive(is_changed=True)),)),
+        (False, ((("a",), Sensitive(is_changed=True, is_masked=True)),)),
     ],
     ids=["unknown", "sensitive"],
 )
@@ -348,13 +370,13 @@ def test_a_value_turning_sensitive_is_redacted_on_both_sides() -> None:
     )
     (change,) = parse(plan_text(raw)).changes
     assert change.before == (
-        (("conf",), Sensitive(is_changed=False)),
-        (("zones", 0), Sensitive(is_changed=False)),
-        (("zones", 1), Sensitive(is_changed=True)),
+        (("conf",), Sensitive(is_changed=False, is_masked=True)),
+        (("zones", 0), Sensitive(is_changed=False, is_masked=True)),
+        (("zones", 1), Sensitive(is_changed=True, is_masked=True)),
     )
     assert change.after == (
-        (("conf",), Sensitive(is_changed=False)),
-        (("zones",), Sensitive(is_changed=True)),
+        (("conf",), Sensitive(is_changed=False, is_masked=True)),
+        (("zones",), Sensitive(is_changed=True, is_masked=True)),
     )
 
 

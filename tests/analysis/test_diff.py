@@ -120,8 +120,8 @@ def test_secret_names_are_redacted_without_a_mask() -> None:
     )
     (attribute,) = diff(change)
     assert (attribute.before, attribute.after) == (
-        Sensitive(is_changed=True),
-        Sensitive(is_changed=True),
+        Sensitive(is_changed=True, is_masked=False),
+        Sensitive(is_changed=True, is_masked=False),
     )
 
 
@@ -204,12 +204,16 @@ def test_every_change_is_a_real_difference(
 @pytest.mark.parametrize(
     ("before", "after", "kind"),
     [
-        (Null(), Sensitive(is_changed=True), Kind.SENSITIVE),
-        (Sensitive(is_changed=True), Null(), Kind.SENSITIVE),
-        (Sensitive(is_changed=False), Sensitive(is_changed=False), None),
+        (Null(), Sensitive(is_changed=True, is_masked=True), Kind.SENSITIVE),
+        (Sensitive(is_changed=True, is_masked=True), Null(), Kind.SENSITIVE),
+        (
+            Sensitive(is_changed=False, is_masked=True),
+            Sensitive(is_changed=False, is_masked=True),
+            None,
+        ),
         (Null(), Unknown(), Kind.UNKNOWN),
         # an unknown secret is pending, not changed: low confidence downstream
-        (Sensitive(is_changed=True), Unknown(), Kind.UNKNOWN),
+        (Sensitive(is_changed=True, is_masked=True), Unknown(), Kind.UNKNOWN),
         (Known(1), Unknown(), Kind.UNKNOWN),
         (Null(), Null(), None),
     ],

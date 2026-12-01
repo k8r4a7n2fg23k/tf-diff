@@ -26,13 +26,8 @@ _SPEC.loader.exec_module(bench)
             100,
             21,
             101,
-            {
-                "reduce-capacity",
-                "security-group-wide-open",
-                "stateful-data-loss",
-                "destroy-production-resource",
-                "replace-resource",
-            },
+            # the replaced database and the deleted bucket: stateful-data-loss covers both
+            {"reduce-capacity", "security-group-wide-open", "stateful-data-loss"},
         ),
         ("chain", 30, 30, 29, set()),
         ("fanout", 30, 30, 29, set()),

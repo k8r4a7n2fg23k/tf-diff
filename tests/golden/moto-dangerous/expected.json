@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.6.1",
-    "rules_version": "2"
+    "rules_version": "3"
   },
   "plan": {
     "format_version": "1.2",
@@ -20,9 +20,9 @@
       "replace": 4
     },
     "risk": {
-      "critical": 5,
+      "critical": 3,
       "high": 9,
-      "medium": 4,
+      "medium": 1,
       "low": 0,
       "info": 0
     }
@@ -30,37 +30,11 @@
   "warnings": [],
   "findings": [
     {
-      "rule": "encryption-disabled",
-      "severity": "critical",
-      "resource": "module.compute.aws_ebs_volume.scratch",
-      "title": "Encryption disabled",
-      "reason": "encrypted turns off",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "encrypted",
-          "text": "true -> false"
-        }
-      ]
-    },
-    {
       "rule": "stateful-data-loss",
       "severity": "critical",
       "resource": "module.compute.aws_ebs_volume.scratch",
       "title": "Data store replaced",
-      "reason": "aws_ebs_volume holds data; encrypted forces a new one, existing data is lost",
+      "reason": "aws_ebs_volume holds data; encrypted forces a new one, existing data cannot be recovered",
       "confidence": "high",
       "evidence": [
         {
@@ -77,32 +51,6 @@
         },
         {
           "label": "encrypted",
-          "text": "true -> false"
-        }
-      ]
-    },
-    {
-      "rule": "encryption-disabled",
-      "severity": "critical",
-      "resource": "module.data.aws_db_instance.orders",
-      "title": "Encryption disabled",
-      "reason": "storage_encrypted turns off",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "1 direct, 1 indirect"
-        },
-        {
-          "label": "storage_encrypted",
           "text": "true -> false"
         }
       ]
@@ -164,7 +112,7 @@
       "severity": "high",
       "resource": "module.compute.aws_autoscaling_group.web",
       "title": "Capacity reduced",
-      "reason": "desired_capacity drops by 67% (threshold 30%)",
+      "reason": "desired_capacity drops from 6 to 2, by 67% (threshold 30%)",
       "confidence": "high",
       "evidence": [
         {
@@ -182,32 +130,6 @@
         {
           "label": "desired_capacity",
           "text": "6 -> 2"
-        }
-      ]
-    },
-    {
-      "rule": "reduce-capacity",
-      "severity": "high",
-      "resource": "module.compute.aws_autoscaling_group.web",
-      "title": "Capacity reduced",
-      "reason": "min_size drops by 67% (threshold 30%)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "UPDATE"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "min_size",
-          "text": "3 -> 1"
         }
       ]
     },
@@ -238,11 +160,37 @@
       ]
     },
     {
+      "rule": "encryption-disabled",
+      "severity": "high",
+      "resource": "module.compute.aws_ebs_volume.scratch",
+      "title": "Encryption disabled",
+      "reason": "encrypted: data is no longer encrypted",
+      "confidence": "high",
+      "evidence": [
+        {
+          "label": "action",
+          "text": "REPLACE (delete, create)"
+        },
+        {
+          "label": "environment",
+          "text": "production"
+        },
+        {
+          "label": "dependents",
+          "text": "0 direct, 0 indirect"
+        },
+        {
+          "label": "encrypted",
+          "text": "true -> false"
+        }
+      ]
+    },
+    {
       "rule": "backup-disabled",
       "severity": "high",
       "resource": "module.data.aws_db_instance.orders",
       "title": "Backups disabled",
-      "reason": "backup_retention_period removes the way back after data loss",
+      "reason": "backup_retention_period: removes the way back after data loss; skip_final_snapshot: a delete would take no final snapshot",
       "confidence": "high",
       "evidence": [
         {
@@ -260,15 +208,19 @@
         {
           "label": "backup_retention_period",
           "text": "7 -> 0"
+        },
+        {
+          "label": "skip_final_snapshot",
+          "text": "false -> true"
         }
       ]
     },
     {
-      "rule": "backup-disabled",
+      "rule": "encryption-disabled",
       "severity": "high",
       "resource": "module.data.aws_db_instance.orders",
-      "title": "Backups disabled",
-      "reason": "skip_final_snapshot removes the way back after data loss",
+      "title": "Encryption disabled",
+      "reason": "storage_encrypted: data is no longer encrypted",
       "confidence": "high",
       "evidence": [
         {
@@ -284,8 +236,8 @@
           "text": "1 direct, 1 indirect"
         },
         {
-          "label": "skip_final_snapshot",
-          "text": "false -> true"
+          "label": "storage_encrypted",
+          "text": "true -> false"
         }
       ]
     },
@@ -293,7 +245,7 @@
       "rule": "remove-redundancy",
       "severity": "high",
       "resource": "module.data.aws_db_instance.orders",
-      "title": "Multi-AZ disabled",
+      "title": "Redundancy disabled",
       "reason": "multi_az turns off",
       "confidence": "high",
       "evidence": [
@@ -320,7 +272,7 @@
       "severity": "high",
       "resource": "module.data.aws_db_instance.orders",
       "title": "Data store replaced",
-      "reason": "aws_db_instance holds data; storage_encrypted forces a new one, but skip_final_snapshot = false: the provider refuses to delete it without final_snapshot_identifier",
+      "reason": "aws_db_instance holds data; storage_encrypted forces a new one, but skip_final_snapshot = false: a final snapshot is taken first, or the delete fails without final_snapshot_identifier",
       "confidence": "high",
       "evidence": [
         {
@@ -350,7 +302,7 @@
       "severity": "high",
       "resource": "module.data.aws_dynamodb_table.orders",
       "title": "Backups disabled",
-      "reason": "point_in_time_recovery[0].enabled removes the way back after data loss",
+      "reason": "point_in_time_recovery[0].enabled: point-in-time recovery turns off",
       "confidence": "high",
       "evidence": [
         {
@@ -404,36 +356,6 @@
     {
       "rule": "replace-resource",
       "severity": "medium",
-      "resource": "module.compute.aws_ebs_volume.scratch",
-      "title": "Resource replaced",
-      "reason": "encrypted cannot be updated in place",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "order",
-          "text": "destroy before create: unavailable until the new one is up"
-        },
-        {
-          "label": "encrypted",
-          "text": "true -> false"
-        }
-      ]
-    },
-    {
-      "rule": "replace-resource",
-      "severity": "medium",
       "resource": "module.compute.aws_lb.web",
       "title": "Resource replaced",
       "reason": "name cannot be updated in place",
@@ -458,66 +380,6 @@
         {
           "label": "name",
           "text": "\"web\" -> \"web-v2\""
-        }
-      ]
-    },
-    {
-      "rule": "replace-resource",
-      "severity": "medium",
-      "resource": "module.data.aws_db_instance.orders",
-      "title": "Resource replaced",
-      "reason": "storage_encrypted cannot be updated in place",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "1 direct, 1 indirect"
-        },
-        {
-          "label": "order",
-          "text": "destroy before create: unavailable until the new one is up"
-        },
-        {
-          "label": "storage_encrypted",
-          "text": "true -> false"
-        }
-      ]
-    },
-    {
-      "rule": "replace-resource",
-      "severity": "medium",
-      "resource": "module.network.aws_security_group_rule.ssh",
-      "title": "Resource replaced",
-      "reason": "cidr_blocks cannot be updated in place",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "0 direct, 0 indirect"
-        },
-        {
-          "label": "order",
-          "text": "destroy before create: unavailable until the new one is up"
-        },
-        {
-          "label": "cidr_blocks[0]",
-          "text": "\"10.0.0.0/8\" -> \"0.0.0.0/0\""
         }
       ]
     }
@@ -624,7 +486,6 @@
         ]
       },
       "findings": [
-        "reduce-capacity",
         "reduce-capacity",
         "remove-redundancy"
       ]
@@ -774,15 +635,14 @@
         "value": 85,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (encryption-disabled)",
+          "+60 critical finding (stateful-data-loss)",
           "+15 replace: the old object is destroyed",
           "+10 production"
         ]
       },
       "findings": [
-        "encryption-disabled",
         "stateful-data-loss",
-        "replace-resource"
+        "encryption-disabled"
       ]
     },
     {
@@ -1906,20 +1766,18 @@
         "value": 91,
         "confidence": "high",
         "factors": [
-          "+60 critical finding (encryption-disabled)",
+          "+60 critical finding (public-database)",
           "+15 replace: the old object is destroyed",
           "+10 production",
           "+6 2 dependent resource(s)"
         ]
       },
       "findings": [
-        "encryption-disabled",
         "public-database",
         "backup-disabled",
-        "backup-disabled",
+        "encryption-disabled",
         "remove-redundancy",
-        "stateful-data-loss",
-        "replace-resource"
+        "stateful-data-loss"
       ]
     },
     {
@@ -2238,8 +2096,7 @@
         ]
       },
       "findings": [
-        "security-group-wide-open",
-        "replace-resource"
+        "security-group-wide-open"
       ]
     },
     {

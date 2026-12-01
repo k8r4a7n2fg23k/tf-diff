@@ -22,7 +22,7 @@ version. It's `"2"` since 0.4.0, which added `suppressed`.
 ```json
 {
   "schema_version": "2",
-  "tool": {"name": "tf-diff", "version": "0.6.1", "rules_version": "2"},
+  "tool": {"name": "tf-diff", "version": "0.6.1", "rules_version": "3"},
   "plan": {"format_version": "1.2", "terraform_version": "1.16.0"},
   "environment": "production",
   "summary": {"resources": 12, "changed": 10, "ignored": 0, "suppressed": 1,

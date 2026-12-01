@@ -4,74 +4,51 @@ Environment   production
 Version       Terraform or OpenTofu 1.16.6 (plan format 1.2)
 Resources     12 inspected, 7 changed, 0 ignored
 Changes       2 update, 4 delete, 1 replace
-Risk          4 critical, 0 high, 3 medium, 0 low, 1 info
+Risk          0 critical, 3 high, 1 medium, 0 low, 1 info
 ────────────────────────────────────────────────────────────────────────
 
-CRITICAL module.app.terraform_data.worker[1]
+HIGH     module.app.terraform_data.worker[1]
   action        DELETE
   why           its count index is out of range now
   blast radius  0 direct, 0 indirect
-  score         85/100, confidence high
-                +60 critical finding (destroy-production-resource)
+  score         65/100, confidence high
+                +40 high finding (destroy-production-resource)
                 +15 delete: the old object is destroyed
                 +10 production
-  CRITICAL destroy-production-resource  Production resource destroyed
-             terraform_data is deleted in a production environment
+  HIGH     destroy-production-resource  Production resource destroyed
+             2 of 3 instances of terraform_data are deleted
              confidence high
              action: DELETE
              environment: production
              dependents: 0 direct, 0 indirect
              terraform reason: delete_because_count_index
 
-CRITICAL module.app.terraform_data.worker[2]
-  action        DELETE
-  why           its count index is out of range now
-  blast radius  0 direct, 0 indirect
-  score         85/100, confidence high
-                +60 critical finding (destroy-production-resource)
-                +15 delete: the old object is destroyed
-                +10 production
-  CRITICAL destroy-production-resource  Production resource destroyed
-             terraform_data is deleted in a production environment
-             confidence high
-             action: DELETE
-             environment: production
-             dependents: 0 direct, 0 indirect
-             terraform reason: delete_because_count_index
-
-CRITICAL module.network.terraform_data.subnet["zone-c"]
+HIGH     module.network.terraform_data.subnet["zone-c"]
   action        DELETE
   why           its for_each key is gone
   blast radius  1 direct, 6 indirect
-  score         100/100, confidence high
-                +60 critical finding (destroy-production-resource)
+  score         80/100, confidence high
+                +40 high finding (destroy-production-resource)
                 +15 delete: the old object is destroyed
                 +10 production
                 +15 7 dependent resource(s)
-  CRITICAL destroy-production-resource  Production resource destroyed
-             terraform_data is deleted in a production environment
+  HIGH     destroy-production-resource  Production resource destroyed
+             1 of 3 instances of terraform_data are deleted
              confidence high
              action: DELETE
              environment: production
              dependents: 1 direct, 6 indirect
              terraform reason: delete_because_each_key
-  MEDIUM   wide-blast-radius  Wide blast radius
-             7 resources depend on it (threshold 5)
-             confidence high
-             action: DELETE
-             environment: production
-             dependents: 1 direct, 6 indirect
-             affected: module.database.terraform_data.primary, module.app.terraform_data.api, module.app.terraform_data.autoscaler, module.app.terraform_data.deployment, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2]
 
-CRITICAL terraform_data.cache[0]
+HIGH     terraform_data.cache[0]
   action        DELETE
   why           its count index is out of range now
   blast radius  0 direct, 0 indirect
-  score         85/100, confidence high
-                +60 critical finding (destroy-production-resource)
+  score         65/100, confidence high
+                +40 high finding (destroy-production-resource)
                 +15 delete: the old object is destroyed
                 +10 production
-  CRITICAL destroy-production-resource  Production resource destroyed
+  HIGH     destroy-production-resource  Production resource destroyed
              terraform_data is deleted in a production environment
              confidence high
              action: DELETE
@@ -99,13 +76,6 @@ MEDIUM   module.database.terraform_data.primary
              dependents: 4 direct, 2 indirect
              order: destroy before create: unavailable until the new one is up
              triggers_replace: "gp2" -> "gp3"
-  MEDIUM   wide-blast-radius  Wide blast radius
-             6 resources depend on it (threshold 5)
-             confidence high
-             action: REPLACE (delete, create)
-             environment: production
-             dependents: 4 direct, 2 indirect
-             affected: module.app.terraform_data.api, module.app.terraform_data.worker[0], module.app.terraform_data.worker[1], module.app.terraform_data.worker[2], module.app.terraform_data.autoscaler, module.app.terraform_data.deployment
   INFO     sensitive-value-changed  Sensitive value changes
              a secret or credential changes; dependents must pick up the new value
              confidence high
@@ -117,3 +87,4 @@ MEDIUM   module.database.terraform_data.primary
 Other changes
   update   module.app.terraform_data.api
   update   module.app.terraform_data.worker[0]
+  delete   module.app.terraform_data.worker[2]

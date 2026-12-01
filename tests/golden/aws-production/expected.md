@@ -8,9 +8,9 @@
 
 | Severity | Findings |
 |---|---|
-| critical | 5 |
+| critical | 4 |
 | high | 2 |
-| medium | 1 |
+| medium | 0 |
 | low | 0 |
 | info | 1 |
 
@@ -18,14 +18,12 @@
 
 | Severity | Resource | Finding | Confidence |
 |---|---|---|---|
-| **CRITICAL** | `aws_s3_bucket.audit_logs` | Production resource destroyed (`destroy-production-resource`) | high |
 | **CRITICAL** | `aws_s3_bucket.audit_logs` | Data store deleted (`stateful-data-loss`) | high |
 | **CRITICAL** | `aws_security_group.bastion` | Ingress opened to the internet (`security-group-wide-open`) | high |
 | **CRITICAL** | `module.analytics.aws_db_instance.reporting` | Database becomes publicly accessible (`public-database`) | high |
 | **CRITICAL** | `module.database.aws_db_instance.primary` | Data store replaced (`stateful-data-loss`) | high |
 | **HIGH** | `aws_autoscaling_group.web` | Redundancy removed (`remove-redundancy`) | high |
 | **HIGH** | `module.api.aws_ecs_service.api` | Capacity reduced (`reduce-capacity`) | high |
-| **MEDIUM** | `module.database.aws_db_instance.primary` | Resource replaced (`replace-resource`) | high |
 | **INFO** | `module.database.aws_db_instance.primary` | Sensitive value changes (`sensitive-value-changed`) | high |
 
 <details><summary><code>aws_autoscaling_group.web</code>: update, score 50/100</summary>
@@ -44,15 +42,9 @@
 <details><summary><code>aws_s3_bucket.audit_logs</code>: delete, score 85/100</summary>
 
 - why: the resource was removed from configuration
-- score factors: +60 critical finding (destroy-production-resource); +15 delete: the old object is destroyed; +10 production
+- score factors: +60 critical finding (stateful-data-loss); +15 delete: the old object is destroyed; +10 production
 
-**Production resource destroyed** (`destroy-production-resource`): aws\_s3\_bucket is deleted in a production environment
-- action: DELETE
-- environment: production
-- dependents: 0 direct, 0 indirect
-- terraform reason: delete\_because\_no\_resource\_config
-
-**Data store deleted** (`stateful-data-loss`): aws\_s3\_bucket holds data; it is removed, existing data is lost
+**Data store deleted** (`stateful-data-loss`): aws\_s3\_bucket holds data; it is removed, existing data cannot be recovered
 - action: DELETE
 - environment: production
 - dependents: 0 direct, 0 indirect
@@ -92,7 +84,7 @@
 - why: 1 attribute(s) known only after apply
 - score factors: +40 high finding (reduce-capacity); +10 production
 
-**Capacity reduced** (`reduce-capacity`): desired\_count drops by 67% (threshold 30%)
+**Capacity reduced** (`reduce-capacity`): desired\_count drops from 6 to 2, by 67% (threshold 30%)
 - action: UPDATE
 - environment: production
 - dependents: 0 direct, 0 indirect
@@ -108,17 +100,10 @@
 - why: 3 attribute(s) known only after apply
 - score factors: +60 critical finding (stateful-data-loss); +15 replace: the old object is destroyed; +10 production; +12 4 dependent resource(s)
 
-**Data store replaced** (`stateful-data-loss`): aws\_db\_instance holds data; storage\_type forces a new one, existing data is lost
+**Data store replaced** (`stateful-data-loss`): aws\_db\_instance holds data; storage\_type forces a new one, existing data cannot be recovered
 - action: REPLACE (delete, create)
 - environment: production
 - dependents: 3 direct, 1 indirect
-- storage\_type: "gp2" -&gt; "io2"
-
-**Resource replaced** (`replace-resource`): storage\_type cannot be updated in place
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 3 direct, 1 indirect
-- order: destroy before create: unavailable until the new one is up
 - storage\_type: "gp2" -&gt; "io2"
 
 **Sensitive value changes** (`sensitive-value-changed`): a secret or credential changes; dependents must pick up the new value

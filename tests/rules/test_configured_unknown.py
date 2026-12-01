@@ -10,28 +10,41 @@ import pytest
 
 from factories import configuration, context, resource_change
 from tfdiff.model.findings import Confidence, Finding
-from tfdiff.rules.aws import rds, s3
-from tfdiff.rules.generic import capacity, encryption
+from tfdiff.rules.aws import s3
+from tfdiff.rules.generic import capacity, exposure, safeguards
 from tfdiff.rules.rule import Context
 
 Evaluate: TypeAlias = Callable[[Context], Iterator[Finding]]
 
 CASES = [
-    pytest.param(capacity.reduce, "aws_autoscaling_group.web", {"min_size": 4}, id="capacity"),
+    pytest.param(
+        capacity.reduce, "aws_autoscaling_group.web", {"desired_capacity": 4}, id="capacity"
+    ),
     pytest.param(capacity.redundancy, "aws_lb.web", {"subnets": ["a", "b"]}, id="spread"),
     pytest.param(capacity.redundancy, "aws_db_instance.main", {"multi_az": True}, id="multi-az"),
     pytest.param(
-        encryption.evaluate, "aws_rds_cluster.main", {"storage_encrypted": True}, id="encryption"
-    ),
-    pytest.param(rds.public, "aws_db_instance.main", {"publicly_accessible": False}, id="public"),
-    pytest.param(
-        rds.backup, "aws_db_instance.main", {"backup_retention_period": 7}, id="retention"
-    ),
-    pytest.param(
-        rds.backup, "aws_rds_cluster.main", {"skip_final_snapshot": False}, id="final-snapshot"
+        safeguards.ENCRYPTION_RULE.evaluate,
+        "aws_sqs_queue.jobs",
+        {"sqs_managed_sse_enabled": True},
+        id="encryption",
     ),
     pytest.param(
-        rds.backup,
+        exposure.evaluate, "aws_db_instance.main", {"publicly_accessible": False}, id="public"
+    ),
+    pytest.param(
+        safeguards.BACKUP_RULE.evaluate,
+        "aws_db_instance.main",
+        {"backup_retention_period": 7},
+        id="retention",
+    ),
+    pytest.param(
+        safeguards.BACKUP_RULE.evaluate,
+        "aws_rds_cluster.main",
+        {"skip_final_snapshot": False},
+        id="final-snapshot",
+    ),
+    pytest.param(
+        safeguards.BACKUP_RULE.evaluate,
         "aws_dynamodb_table.orders",
         {"point_in_time_recovery": [{"enabled": True}]},
         id="dynamodb-pitr",
@@ -74,3 +87,22 @@ def test_computed_unknown_is_silent(
     evaluate: Evaluate, address: str, before: dict[str, object]
 ) -> None:
     assert _confidences(evaluate, address, before) == []
+
+
+def test_a_block_set_by_the_author_does_not_make_its_computed_leaves_set() -> None:
+    # the author writes the block for one attribute; the provider fills `enabled` in
+    raw = resource_change(
+        "aws_dynamodb_table.orders",
+        actions=("delete", "create"),
+        before={"point_in_time_recovery": [{"enabled": True, "recovery_period_in_days": 7}]},
+        after={"point_in_time_recovery": [{"recovery_period_in_days": 7}]},
+        after_unknown={"point_in_time_recovery": [{"enabled": True}]},
+    )
+    tree = configuration(
+        raw,
+        expressions={
+            "point_in_time_recovery": [{"recovery_period_in_days": {"constant_value": 7}}]
+        },
+    )
+    found = safeguards.BACKUP_RULE.evaluate(context(raw, configuration=tree))
+    assert list(found) == []

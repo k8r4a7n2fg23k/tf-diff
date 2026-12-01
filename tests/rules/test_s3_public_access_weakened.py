@@ -42,12 +42,6 @@ def test_unknown_guard_is_low_confidence() -> None:
     assert (found.confidence, found.evidence[-1].label) == (Confidence.LOW, "block_public_policy")
 
 
-def test_deposed_block_cleanup_is_silent() -> None:
-    # create_before_destroy: the new block is already in place when the old one goes
-    raw = resource_change(ADDRESS, actions=("delete",), before=LOCKED, deposed="0a1b")
-    assert list(s3.evaluate(context(raw))) == []
-
-
 def test_deleting_a_block_with_every_guard_off_is_silent() -> None:
     open_block = {"block_public_acls": False, "block_public_policy": False}
     raw = resource_change(ADDRESS, actions=("delete",), before=open_block)

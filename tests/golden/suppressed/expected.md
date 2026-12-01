@@ -8,7 +8,7 @@
 
 | Severity | Findings |
 |---|---|
-| critical | 5 |
+| critical | 3 |
 | high | 1 |
 | medium | 0 |
 | low | 0 |
@@ -18,11 +18,9 @@
 
 | Severity | Resource | Finding | Confidence |
 |---|---|---|---|
-| **CRITICAL** | `aws_s3_bucket.audit_logs` | Production resource destroyed (`destroy-production-resource`) | high |
 | **CRITICAL** | `aws_s3_bucket.audit_logs` | Data store deleted (`stateful-data-loss`) | high |
 | **CRITICAL** | `aws_security_group.bastion` | Ingress opened to the internet (`security-group-wide-open`) | high |
 | **CRITICAL** | `module.analytics.aws_db_instance.reporting` | Database becomes publicly accessible (`public-database`) | high |
-| **CRITICAL** | `module.database.aws_db_instance.primary` | Data store replaced (`stateful-data-loss`) | high |
 | **HIGH** | `aws_autoscaling_group.web` | Redundancy removed (`remove-redundancy`) | high |
 | **INFO** | `module.database.aws_db_instance.primary` | Sensitive value changes (`sensitive-value-changed`) | high |
 
@@ -42,15 +40,9 @@
 <details><summary><code>aws_s3_bucket.audit_logs</code>: delete, score 85/100</summary>
 
 - why: the resource was removed from configuration
-- score factors: +60 critical finding (destroy-production-resource); +15 delete: the old object is destroyed; +10 production
+- score factors: +60 critical finding (stateful-data-loss); +15 delete: the old object is destroyed; +10 production
 
-**Production resource destroyed** (`destroy-production-resource`): aws\_s3\_bucket is deleted in a production environment
-- action: DELETE
-- environment: production
-- dependents: 0 direct, 0 indirect
-- terraform reason: delete\_because\_no\_resource\_config
-
-**Data store deleted** (`stateful-data-loss`): aws\_s3\_bucket holds data; it is removed, existing data is lost
+**Data store deleted** (`stateful-data-loss`): aws\_s3\_bucket holds data; it is removed, existing data cannot be recovered
 - action: DELETE
 - environment: production
 - dependents: 0 direct, 0 indirect
@@ -84,19 +76,13 @@
 
 </details>
 
-<details><summary><code>module.database.aws_db_instance.primary</code>: replace, score 97/100</summary>
+<details><summary><code>module.database.aws_db_instance.primary</code>: replace, score 37/100</summary>
 
 - why: the provider cannot update it in place
 - why: storage\_type forces replacement
 - why: 1 attribute(s) change: password
 - why: 3 attribute(s) known only after apply
-- score factors: +60 critical finding (stateful-data-loss); +15 replace: the old object is destroyed; +10 production; +12 4 dependent resource(s)
-
-**Data store replaced** (`stateful-data-loss`): aws\_db\_instance holds data; storage\_type forces a new one, existing data is lost
-- action: REPLACE (delete, create)
-- environment: production
-- dependents: 3 direct, 1 indirect
-- storage\_type: "gp2" -&gt; "io2"
+- score factors: +0 info finding (sensitive-value-changed); +15 replace: the old object is destroyed; +10 production; +12 4 dependent resource(s)
 
 **Sensitive value changes** (`sensitive-value-changed`): a secret or credential changes; dependents must pick up the new value
 - action: REPLACE (delete, create)
@@ -110,8 +96,8 @@
 
 | Severity | Resource | Finding | Reason | Until |
 |---|---|---|---|---|
+| critical | `module.database.aws_db_instance.primary` | Data store replaced (`stateful-data-loss`) | blue/green cutover, approved in CHG-1234 | 2027-03-01 |
 | high | `module.api.aws_ecs_service.api` | Capacity reduced (`reduce-capacity`) | scaled down for the holiday freeze | - |
-| medium | `module.database.aws_db_instance.primary` | Resource replaced (`replace-resource`) | blue/green cutover, approved in CHG-1234 | 2027-03-01 |
 
 </details>
 

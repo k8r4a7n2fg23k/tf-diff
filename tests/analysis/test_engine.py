@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from rich.console import Console
 
-from factories import GOLDEN, plan_text, resource_change
+from factories import GOLDEN, Raw, plan_text, resource_change
 from tfdiff.analysis.engine import analyze, environment, lookup
 from tfdiff.model.errors import InputError
 from tfdiff.model.findings import Severity
@@ -40,7 +40,7 @@ def test_tag_sets_environment_and_settings_override_it() -> None:
 
 def test_settings_disable_and_override() -> None:
     plan = parse(_instance_delete())
-    assert analyze(plan, Settings()).findings[0].severity is Severity.CRITICAL
+    assert analyze(plan, Settings()).findings[0].severity is Severity.HIGH
     lowered = analyze(plan, Settings(severities={"destroy-production-resource": Severity.LOW}))
     assert lowered.findings[0].severity is Severity.LOW
     assert (
@@ -408,8 +408,8 @@ def test_configured_tag_keys_decide_the_environment(
 @pytest.mark.parametrize(
     ("settings", "severities"),
     [
-        (STAGED, [Severity.CRITICAL]),
-        (Settings(environment="LIVE", production_names=frozenset({"live"})), [Severity.CRITICAL]),
+        (STAGED, [Severity.HIGH]),
+        (Settings(environment="LIVE", production_names=frozenset({"live"})), [Severity.HIGH]),
         # "prod" is not production once the names are replaced
         (Settings(environment="prod", production_names=frozenset({"live"})), []),
     ],
@@ -450,15 +450,24 @@ def test_with_three_keys_the_first_one_present_decides() -> None:
     assert environment(change, settings) == "dev"
 
 
-def _database(address: str = 'module.db.aws_db_instance.main["blue"]') -> str:
-    return plan_text(
-        resource_change(address, actions=("delete",), before={"tags": {"env": "prod"}}),
-        configuration=NO_CONFIG,
+TAGS = {"env": "prod"}
+
+
+def _opened(address: str) -> Raw:
+    """Backups off and open to the internet: two causes on one change."""
+    return resource_change(
+        address,
+        before={"backup_retention_period": 7, "publicly_accessible": False, "tags": TAGS},
+        after={"backup_retention_period": 0, "publicly_accessible": True, "tags": TAGS},
     )
 
 
+def _database(address: str = 'module.db.aws_db_instance.main["blue"]') -> str:
+    return plan_text(_opened(address), configuration=NO_CONFIG)
+
+
 def _muted(resource: str, until: date | None = None, today: date | None = None) -> Settings:
-    entry = Suppression("stateful-data-loss", resource, "snapshot taken", until)
+    entry = Suppression("backup-disabled", resource, "snapshot taken", until)
     return Settings(suppress=(entry,), today=today)
 
 
@@ -469,10 +478,10 @@ def _muted(resource: str, until: date | None = None, today: date | None = None) 
 def test_suppression_mutes_one_rule_on_matching_resources(resource: str) -> None:
     report = analyze(parse(_database()), _muted(resource))
     (assessment,) = report.assessments
-    assert [finding.rule for finding in report.findings] == ["destroy-production-resource"]
-    assert [finding.rule for finding in assessment.findings] == ["destroy-production-resource"]
+    assert [finding.rule for finding in report.findings] == ["public-database"]
+    assert [finding.rule for finding in assessment.findings] == ["public-database"]
     assert [(muted.finding.rule, muted.reason) for muted in report.suppressed] == [
-        ("stateful-data-loss", "snapshot taken")
+        ("backup-disabled", "snapshot taken")
     ]
 
 
@@ -480,8 +489,8 @@ def test_suppression_leaves_other_resources_alone() -> None:
     report = analyze(parse(_database("aws_db_instance.other")), _muted("module.db.*"))
     assert report.suppressed == ()
     assert {finding.rule for finding in report.findings} == {
-        "destroy-production-resource",
-        "stateful-data-loss",
+        "public-database",
+        "backup-disabled",
     }
 
 
@@ -495,17 +504,17 @@ def test_suppression_holds_through_until(today: date | None, is_muted: bool) -> 
     report = analyze(parse(_database()), _muted(resource, date(2027, 3, 1), today))
     assert len(report.suppressed) == (1 if is_muted else 0)
     expiry = (
-        "suppression of stateful-data-loss on module.db.* expired on 2027-03-01: "
+        "suppression of backup-disabled on module.db.* expired on 2027-03-01: "
         "its findings count again"
     )
     assert (expiry in report.warnings) is not is_muted
-    assert ("stateful-data-loss" in {finding.rule for finding in report.findings}) is not is_muted
+    assert ("backup-disabled" in {finding.rule for finding in report.findings}) is not is_muted
 
 
 def test_a_resource_with_every_finding_suppressed_has_no_score() -> None:
     entries = tuple(
         Suppression(rule, "module.db.*", "decommissioned")
-        for rule in ("destroy-production-resource", "stateful-data-loss")
+        for rule in ("public-database", "backup-disabled")
     )
     report = analyze(parse(_database()), Settings(suppress=entries))
     (assessment,) = report.assessments
@@ -514,7 +523,7 @@ def test_a_resource_with_every_finding_suppressed_has_no_score() -> None:
 
 
 def _entry(resource: str, reason: str, until: date | None = None) -> Suppression:
-    return Suppression("stateful-data-loss", resource, reason, until)
+    return Suppression("backup-disabled", resource, reason, until)
 
 
 @pytest.mark.parametrize(
@@ -538,7 +547,7 @@ def test_the_first_entry_in_force_wins(entries: tuple[Suppression, ...], reason:
 def test_an_expired_entry_warns_once_and_only_if_it_matched() -> None:
     plan = plan_text(
         *(
-            resource_change(address, actions=("delete",), before={"tags": {"env": "prod"}})
+            _opened(address)
             for address in ("module.db.aws_db_instance.a", "module.db.aws_db_instance.b")
         ),
         configuration=NO_CONFIG,
@@ -549,12 +558,10 @@ def test_an_expired_entry_warns_once_and_only_if_it_matched() -> None:
     )
     report = analyze(parse(plan), Settings(suppress=entries, today=date(2027, 6, 1)))
     assert [warning for warning in report.warnings if "expired" in warning] == [
-        "suppression of stateful-data-loss on module.db.* expired on 2027-01-01: "
+        "suppression of backup-disabled on module.db.* expired on 2027-01-01: "
         "its findings count again"
     ]
-    assert (
-        len([finding for finding in report.findings if finding.rule == "stateful-data-loss"]) == 2
-    )
+    assert len([finding for finding in report.findings if finding.rule == "backup-disabled"]) == 2
 
 
 def test_expiry_warnings_are_sorted_by_rule_then_resource() -> None:
@@ -562,14 +569,14 @@ def test_expiry_warnings_are_sorted_by_rule_then_resource() -> None:
     entries = tuple(
         Suppression(rule, resource, "old", gone)
         for resource in ("module.db.*", "module.db.aws_*")
-        for rule in ("stateful-data-loss", "destroy-production-resource")
+        for rule in ("backup-disabled", "public-database")
     )
     report = analyze(parse(_database()), Settings(suppress=entries, today=date(2027, 6, 1)))
     assert [
         warning.split(" expired")[0] for warning in report.warnings if "expired" in warning
     ] == [
-        "suppression of destroy-production-resource on module.db.*",
-        "suppression of destroy-production-resource on module.db.aws_*",
-        "suppression of stateful-data-loss on module.db.*",
-        "suppression of stateful-data-loss on module.db.aws_*",
+        "suppression of backup-disabled on module.db.*",
+        "suppression of backup-disabled on module.db.aws_*",
+        "suppression of public-database on module.db.*",
+        "suppression of public-database on module.db.aws_*",
     ]

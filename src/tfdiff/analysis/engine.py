@@ -4,6 +4,7 @@ from dataclasses import replace
 from tfdiff.analysis.diff import diff
 from tfdiff.analysis.explain import why
 from tfdiff.analysis.score import score
+from tfdiff.analysis.situation import situations
 from tfdiff.model.errors import InputError
 from tfdiff.model.findings import Finding, order
 from tfdiff.model.graph import BlastRadius, blast_radius
@@ -12,11 +13,19 @@ from tfdiff.model.report import Assessment, Report, Suppressed
 from tfdiff.model.settings import Settings, Suppression
 from tfdiff.model.text import shortlist
 from tfdiff.model.values import Attributes, Known
-from tfdiff.rules.registry import RULES, RULES_VERSION
-from tfdiff.rules.rule import Context, is_production
+from tfdiff.rules.generic import blast, data, destroy
+from tfdiff.rules.generic import replace as rebuilt
+from tfdiff.rules.registry import RULES, RULES_VERSION, entry_for
+from tfdiff.rules.rule import Context, Situation, is_production
 
 # addresses a warning names before it says how many more
 EXAMPLES = 3
+# a more specific finding on the same change already says what these would
+ABSORBS = {
+    data.ID: frozenset({destroy.ID, rebuilt.ID}),
+    blast.ID: frozenset({rebuilt.ID}),
+}
+AVAILABILITY = frozenset(rule.id for rule in RULES if rule.is_availability)
 
 
 def analyze(plan: Plan, settings: Settings) -> Report:
@@ -28,7 +37,8 @@ def analyze(plan: Plan, settings: Settings) -> Report:
     ignored: list[str] = []
     suppressed: list[Suppressed] = []
     expired: set[Suppression] = set()
-    for change in plan.changes:
+    # one situation per change by construction: strict only guards a refactor
+    for change, situation in zip(plan.changes, situations(plan), strict=True):  # pragma: no mutate
         if change.action in QUIET:
             continue
         if any(pattern.fullmatch(change.address) for pattern in patterns):
@@ -45,9 +55,15 @@ def analyze(plan: Plan, settings: Settings) -> Report:
             if change.deposed
             else blast_radius(plan.graph, change.address),
             settings=settings,
+            entry=entry_for(change.resource.type),
+            situation=situation,
+        )
+        # the leftover's removal is part of the replacement, which is judged on its own
+        evaluated = (
+            () if change.deposed else (found for rule in rules for found in rule.evaluate(context))
         )
         raised = sorted(
-            (_override(found, settings) for rule in rules for found in rule.evaluate(context)),
+            (_override(found, settings) for found in _settle(list(evaluated), situation)),
             key=order,
         )
         kept: list[Finding] = []
@@ -235,3 +251,17 @@ def _expiry(expired: set[Suppression]) -> list[str]:
 def _override(found: Finding, settings: Settings) -> Finding:
     severity = settings.severities.get(found.rule)
     return found if severity is None else replace(found, severity=severity)
+
+
+def _settle(raised: list[Finding], situation: Situation) -> list[Finding]:
+    """Keep one finding per cause: the most specific rule, the wave root, the owner."""
+    if situation.is_owner_gone:
+        return []
+    fired = {found.rule for found in raised}
+    # what an absorbing rule drops is availability too, so a carried change needs no union
+    dropped = (
+        AVAILABILITY
+        if situation.is_carried
+        else {loser for winner, losers in ABSORBS.items() if winner in fired for loser in losers}
+    )
+    return [found for found in raised if found.rule not in dropped]

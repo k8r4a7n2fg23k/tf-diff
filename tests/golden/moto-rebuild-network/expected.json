@@ -3,7 +3,7 @@
   "tool": {
     "name": "tf-diff",
     "version": "0.6.1",
-    "rules_version": "2"
+    "rules_version": "3"
   },
   "plan": {
     "format_version": "1.2",
@@ -22,7 +22,7 @@
     "risk": {
       "critical": 0,
       "high": 3,
-      "medium": 6,
+      "medium": 3,
       "low": 0,
       "info": 0
     }
@@ -104,6 +104,10 @@
         {
           "label": "subnet_ids",
           "text": "3 -> (known after apply)"
+        },
+        {
+          "label": "type",
+          "text": "aws_db_subnet_group is not in the catalog"
         }
       ]
     },
@@ -138,32 +142,6 @@
       ]
     },
     {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "module.network.aws_subnet.private[\"eu-west-1a\"]",
-      "title": "Wide blast radius",
-      "reason": "5 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "3 direct, 2 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "module.compute.aws_autoscaling_group.web, module.compute.aws_lb.web, module.data.aws_db_subnet_group.main, module.compute.aws_launch_template.web, module.data.aws_db_instance.orders"
-        }
-      ]
-    },
-    {
       "rule": "replace-resource",
       "severity": "medium",
       "resource": "module.network.aws_subnet.private[\"eu-west-1b\"]",
@@ -194,32 +172,6 @@
       ]
     },
     {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "module.network.aws_subnet.private[\"eu-west-1b\"]",
-      "title": "Wide blast radius",
-      "reason": "5 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "3 direct, 2 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "module.compute.aws_autoscaling_group.web, module.compute.aws_lb.web, module.data.aws_db_subnet_group.main, module.compute.aws_launch_template.web, module.data.aws_db_instance.orders"
-        }
-      ]
-    },
-    {
       "rule": "replace-resource",
       "severity": "medium",
       "resource": "module.network.aws_subnet.private[\"eu-west-1c\"]",
@@ -246,32 +198,6 @@
         {
           "label": "cidr_block",
           "text": "\"10.20.2.0/24\" -> \"10.20.8.0/22\""
-        }
-      ]
-    },
-    {
-      "rule": "wide-blast-radius",
-      "severity": "medium",
-      "resource": "module.network.aws_subnet.private[\"eu-west-1c\"]",
-      "title": "Wide blast radius",
-      "reason": "5 resources depend on it (threshold 5)",
-      "confidence": "high",
-      "evidence": [
-        {
-          "label": "action",
-          "text": "REPLACE (delete, create)"
-        },
-        {
-          "label": "environment",
-          "text": "production"
-        },
-        {
-          "label": "dependents",
-          "text": "3 direct, 2 indirect"
-        },
-        {
-          "label": "affected",
-          "text": "module.compute.aws_autoscaling_group.web, module.compute.aws_lb.web, module.data.aws_db_subnet_group.main, module.compute.aws_launch_template.web, module.data.aws_db_instance.orders"
         }
       ]
     }
@@ -1046,8 +972,7 @@
         ]
       },
       "findings": [
-        "replace-resource",
-        "wide-blast-radius"
+        "replace-resource"
       ]
     },
     {
@@ -1198,8 +1123,7 @@
         ]
       },
       "findings": [
-        "replace-resource",
-        "wide-blast-radius"
+        "replace-resource"
       ]
     },
     {
@@ -1350,8 +1274,7 @@
         ]
       },
       "findings": [
-        "replace-resource",
-        "wide-blast-radius"
+        "replace-resource"
       ]
     },
     {

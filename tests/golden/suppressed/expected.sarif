@@ -13,7 +13,7 @@
               "id": "backup-disabled",
               "name": "backup-disabled",
               "shortDescription": {
-                "text": "Backup retention, final snapshot or point-in-time recovery is turned off"
+                "text": "Backup retention, final snapshot, point-in-time recovery, versioning or a backup plan is turned off or removed"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -30,13 +30,13 @@
               "id": "destroy-production-resource",
               "name": "destroy-production-resource",
               "shortDescription": {
-                "text": "Resource deleted in production"
+                "text": "Resource deleted in production (data stores and settings have their own rules)"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -47,13 +47,30 @@
               "id": "encryption-disabled",
               "name": "encryption-disabled",
               "shortDescription": {
-                "text": "Encryption flag goes from true to false"
+                "text": "Encryption is turned off, or a key is disabled; moving to the provider's key is low"
               },
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
-                "security-severity": "9.5",
+                "security-severity": "8.0",
+                "tags": [
+                  "terraform",
+                  "infrastructure"
+                ]
+              }
+            },
+            {
+              "id": "logging-disabled",
+              "name": "logging-disabled",
+              "shortDescription": {
+                "text": "Flow logs, access logs or an alarm is removed"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -64,7 +81,7 @@
               "id": "public-database",
               "name": "public-database",
               "shortDescription": {
-                "text": "RDS instance becomes publicly accessible"
+                "text": "Database becomes publicly accessible"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -81,7 +98,7 @@
               "id": "reduce-capacity",
               "name": "reduce-capacity",
               "shortDescription": {
-                "text": "Capacity attribute drops by the threshold percent or more"
+                "text": "Capacity drops by the threshold percent or more"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -98,7 +115,7 @@
               "id": "remove-redundancy",
               "name": "remove-redundancy",
               "shortDescription": {
-                "text": "Zone or subnet spread falls to one, or Multi-AZ is turned off"
+                "text": "Zone or subnet spread falls to one, or a failover setting is turned off"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -115,7 +132,7 @@
               "id": "replace-resource",
               "name": "replace-resource",
               "shortDescription": {
-                "text": "Resource is destroyed and recreated (medium in production, low elsewhere)"
+                "text": "Resource is destroyed and recreated: medium in production with downtime, low without"
               },
               "defaultConfiguration": {
                 "level": "warning"
@@ -132,7 +149,7 @@
               "id": "stateful-data-loss",
               "name": "stateful-data-loss",
               "shortDescription": {
-                "text": "Data store is deleted or replaced: critical in production, high elsewhere; one step lower when a final snapshot or deletion guard keeps the data"
+                "text": "Data store or records deleted or replaced: critical in production for data, one step lower when a guard keeps it"
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -200,13 +217,13 @@
               "id": "wide-blast-radius",
               "name": "wide-blast-radius",
               "shortDescription": {
-                "text": "Destroyed or replaced resource has many dependents"
+                "text": "A replacement rebuilds many other resources with it"
               },
               "defaultConfiguration": {
-                "level": "warning"
+                "level": "error"
               },
               "properties": {
-                "security-severity": "5.5",
+                "security-severity": "8.0",
                 "tags": [
                   "terraform",
                   "infrastructure"
@@ -218,50 +235,11 @@
       },
       "results": [
         {
-          "ruleId": "destroy-production-resource",
-          "ruleIndex": 1,
-          "level": "error",
-          "message": {
-            "text": "aws_s3_bucket.audit_logs: Production resource destroyed. aws_s3_bucket is deleted in a production environment"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "aws_s3_bucket.audit_logs",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "fac4031654ac77498e6118c10c12d3bacd62ac0af782f66db21d09384e5220e1"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "high",
-            "evidence": [
-              "action: DELETE",
-              "environment: production",
-              "dependents: 0 direct, 0 indirect",
-              "terraform reason: delete_because_no_resource_config"
-            ]
-          }
-        },
-        {
           "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "aws_s3_bucket.audit_logs: Data store deleted. aws_s3_bucket holds data; it is removed, existing data is lost"
+            "text": "aws_s3_bucket.audit_logs: Data store deleted. aws_s3_bucket holds data; it is removed, existing data cannot be recovered"
           },
           "locations": [
             {
@@ -297,7 +275,7 @@
         },
         {
           "ruleId": "security-group-wide-open",
-          "ruleIndex": 9,
+          "ruleIndex": 10,
           "level": "error",
           "message": {
             "text": "aws_security_group.bastion: Ingress opened to the internet. 1 ingress rule(s) newly open to 0.0.0.0/0"
@@ -336,7 +314,7 @@
         },
         {
           "ruleId": "public-database",
-          "ruleIndex": 3,
+          "ruleIndex": 4,
           "level": "error",
           "message": {
             "text": "module.analytics.aws_db_instance.reporting: Database becomes publicly accessible. publicly_accessible turns on: the endpoint resolves to a public IP"
@@ -374,47 +352,8 @@
           }
         },
         {
-          "ruleId": "stateful-data-loss",
-          "ruleIndex": 7,
-          "level": "error",
-          "message": {
-            "text": "module.database.aws_db_instance.primary: Data store replaced. aws_db_instance holds data; storage_type forces a new one, existing data is lost"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.database.aws_db_instance.primary",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "bccb1acb8a9d0238089912c2a12e1c281d767ab039c5f48db4686f923bbfb84b"
-          },
-          "properties": {
-            "severity": "critical",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 3 direct, 1 indirect",
-              "storage_type: \"gp2\" -> \"io2\""
-            ]
-          }
-        },
-        {
           "ruleId": "remove-redundancy",
-          "ruleIndex": 5,
+          "ruleIndex": 6,
           "level": "error",
           "message": {
             "text": "aws_autoscaling_group.web: Redundancy removed. availability_zones drops from 3 entries to 1"
@@ -453,7 +392,7 @@
         },
         {
           "ruleId": "sensitive-value-changed",
-          "ruleIndex": 10,
+          "ruleIndex": 11,
           "level": "note",
           "message": {
             "text": "module.database.aws_db_instance.primary: Sensitive value changes. a secret or credential changes; dependents must pick up the new value"
@@ -491,11 +430,56 @@
           }
         },
         {
-          "ruleId": "reduce-capacity",
-          "ruleIndex": 4,
+          "ruleId": "stateful-data-loss",
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "module.api.aws_ecs_service.api: Capacity reduced. desired_count drops by 67% (threshold 30%)"
+            "text": "module.database.aws_db_instance.primary: Data store replaced. aws_db_instance holds data; storage_type forces a new one, existing data cannot be recovered"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "module.database.aws_db_instance.primary",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "tfdiffFinding/v2": "bccb1acb8a9d0238089912c2a12e1c281d767ab039c5f48db4686f923bbfb84b"
+          },
+          "properties": {
+            "severity": "critical",
+            "confidence": "high",
+            "evidence": [
+              "action: REPLACE (delete, create)",
+              "environment: production",
+              "dependents: 3 direct, 1 indirect",
+              "storage_type: \"gp2\" -> \"io2\""
+            ]
+          },
+          "suppressions": [
+            {
+              "kind": "external",
+              "justification": "blue/green cutover, approved in CHG-1234"
+            }
+          ]
+        },
+        {
+          "ruleId": "reduce-capacity",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "module.api.aws_ecs_service.api: Capacity reduced. desired_count drops from 6 to 2, by 67% (threshold 30%)"
           },
           "locations": [
             {
@@ -532,52 +516,6 @@
             {
               "kind": "external",
               "justification": "scaled down for the holiday freeze"
-            }
-          ]
-        },
-        {
-          "ruleId": "replace-resource",
-          "ruleIndex": 6,
-          "level": "warning",
-          "message": {
-            "text": "module.database.aws_db_instance.primary: Resource replaced. storage_type cannot be updated in place"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "plan.json"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              },
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "module.database.aws_db_instance.primary",
-                  "kind": "resource"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "tfdiffFinding/v2": "4ea2c48cd85e61415143f0b7f9102b4d55d5ab7ff6af079da8190c2a316bb86c"
-          },
-          "properties": {
-            "severity": "medium",
-            "confidence": "high",
-            "evidence": [
-              "action: REPLACE (delete, create)",
-              "environment: production",
-              "dependents: 3 direct, 1 indirect",
-              "order: destroy before create: unavailable until the new one is up",
-              "storage_type: \"gp2\" -> \"io2\""
-            ]
-          },
-          "suppressions": [
-            {
-              "kind": "external",
-              "justification": "blue/green cutover, approved in CHG-1234"
             }
           ]
         }
