@@ -148,6 +148,12 @@ def test_newer_minor_format_warns() -> None:
     [
         ({"resource_changes": []}, InputError, "format_version: missing or not a string"),
         ({"format_version": "2.0"}, CompatibilityError, "not supported"),
+        # Terraform 0.12-0.14 wrote 0.1 and 0.2, without the masks that hide secrets
+        (
+            {"format_version": "0.2"},
+            CompatibilityError,
+            "reads plans from Terraform 1.1 or newer and from OpenTofu",
+        ),
         ({"format_version": "CANARY-1.2"}, CompatibilityError, "not MAJOR.MINOR"),
         (
             {"format_version": "2.0", "resource_changes": [{"address": "x"}]},
@@ -221,6 +227,7 @@ def test_newer_minor_format_warns() -> None:
     ids=[
         "no-format",
         "format-2",
+        "format-before-1.1",
         "format-garbage",
         "format-2-reshaped",
         "errored",
@@ -259,6 +266,11 @@ def test_bad_input_is_rejected(document: JsonValue, error: type[Exception], mess
         ("CANARY plan for prod", "not JSON: line 1 column 1"),
         ('{"CANARY": No changes.}', "not JSON: line 1 column 12"),
         ('{"a":1}\n{"b":"CANARY"}', "not JSON: line 2 column 1"),
+        # the hashicorp/setup-terraform wrapper before 3.0 echoes the command into stdout
+        (
+            '[command]/home/runner/work/_temp/terraform-bin show -json tfplan\n{"CANARY": 1}',
+            "set `terraform_wrapper: false` on the setup-terraform step",
+        ),
     ],
     ids=[
         "blank",
@@ -272,6 +284,7 @@ def test_bad_input_is_rejected(document: JsonValue, error: type[Exception], mess
         "words",
         "inside-json",
         "lines",
+        "setup-terraform-wrapper",
     ],
 )
 def test_wrong_terraform_output_is_named(text: str, message: str) -> None:

@@ -45,7 +45,7 @@ What changed between versions: [CHANGELOG.md](CHANGELOG.md).
 
 ## Usage
 
-Python 3.10 or newer.
+Python 3.10 or newer. Plans from Terraform 1.1 or newer, or from OpenTofu.
 
 ```bash
 uv sync
@@ -125,6 +125,9 @@ permissions:
   pull-requests: write     # PR comment
   security-events: write   # code scanning
 steps:
+  - uses: hashicorp/setup-terraform@v3
+    with:
+      terraform_wrapper: false   # the wrapper adds its own lines to stdout, the JSON breaks
   - run: terraform plan -out=tfplan && terraform show -json tfplan > tfplan.json
   - run: tf-diff analyze tfplan.json --format markdown > tf-diff.md
   - id: check

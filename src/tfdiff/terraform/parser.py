@@ -212,6 +212,13 @@ def _not_finite(text: str) -> float:
 
 
 def _not_json(text: str, error: json.JSONDecodeError) -> str:
+    # hashicorp/setup-terraform before 3.0 echoed the command into stdout, older ones also
+    # appended ::set-output lines; 3.0+ passes stdout through
+    if text.lstrip().startswith("[command]"):
+        return (
+            "output of the hashicorp/setup-terraform wrapper, not plain JSON: set "
+            "`terraform_wrapper: false` on the setup-terraform step"
+        )
     if error.msg == "Extra data" and _is_log(text.partition("\n")[0]):
         return f"a `terraform plan -json` log, not a plan: {SAVE_AND_SHOW}"
     # failed on the first character: the input never started as JSON
@@ -266,8 +273,10 @@ def _minor(version: str) -> int:
     if match is None:
         raise CompatibilityError("format_version is not MAJOR.MINOR")
     if int(match[1]) != SUPPORTED_FORMAT[0]:
+        # 0.1 from Terraform 0.12-0.14 carries no sensitive masks: reading it would print secrets
         raise CompatibilityError(
-            f"plan format {version} is not supported, expected {SUPPORTED_FORMAT[0]}.x"
+            f"plan format {version} is not supported, expected {SUPPORTED_FORMAT[0]}.x: "
+            "tf-diff reads plans from Terraform 1.1 or newer and from OpenTofu"
         )
     return int(match[2])
 
