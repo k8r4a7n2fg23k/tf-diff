@@ -26,20 +26,9 @@ jobs:
           version: "0.13.6"
           python-version: "3.14"
       - run: uv sync --locked
-      # mutmut re-tests only functions whose source changed; the monthly run starts clean and
-      # saves the cache pull requests start from, since a PR's own cache is not shared
-      - if: github.event_name != 'schedule'
-        uses: actions/cache@v6
-        with:
-          path: mutants
-          key: mutmut-${{ github.sha }}
-          restore-keys: mutmut-
+      # always from scratch: a cached mutants/ keeps which tests cover which function from the
+      # run that made it, so rewritten tests miss their mutants and old kills are never retried
       - run: uv run mutmut run
-      - if: github.event_name == 'schedule'
-        uses: actions/cache/save@v6
-        with:
-          path: mutants
-          key: mutmut-${{ github.sha }}
       - run: uv run mutmut results
       # mutmut exits 0 even with survivors, and uncovered code shows up as "not checked",
       # so require every mutant to be killed
