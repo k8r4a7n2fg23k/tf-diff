@@ -192,14 +192,15 @@ def test_a_rule_under_a_new_key_is_judged_by_what_it_opens(
 
 
 def test_a_rename_without_moved_is_a_delete_with_a_hint() -> None:
-    # id and arn are computed: unknown on the create, they say nothing either way
+    # id and arn are computed: unknown on the create, they say nothing either way; private_ip
+    # is unknown too and the old object never had it
     found = report(
         _delete("aws_instance.old", **WEB, id="i-1", arn="arn:aws:ec2:i-1"),
         resource_change(
             "aws_instance.new",
             actions=("create",),
             after=WEB,
-            after_unknown={"id": True, "arn": True},
+            after_unknown={"id": True, "arn": True, "private_ip": True},
         ),
     )
     (finding,) = found.findings
@@ -232,6 +233,32 @@ def test_a_rename_repeats_nine_tenths_of_the_values(kept: int, is_hinted: bool) 
     found = report(
         _delete("aws_instance.old", **old),
         resource_change("aws_instance.new", actions=("create",), after=new),
+    )
+    (finding,) = found.findings
+    assert ("moved" in evidence(finding)) is is_hinted
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "unknown", "is_hinted"),
+    [
+        # 10 values, 2 computed: 7 of the 8 left is under nine tenths
+        (
+            {f"a{index}": index for index in range(10)},
+            {"a2": -1, **{f"a{index}": index for index in range(3, 10)}},
+            {"a0": True, "a1": True},
+            False,
+        ),
+        # one known value, and it repeats
+        ({"name": "orders"}, {"name": "orders"}, {"id": True}, True),
+    ],
+    ids=["computed-values-do-not-count", "a-single-value"],
+)
+def test_the_share_counts_only_values_the_new_object_knows(
+    old: dict[str, object], new: dict[str, object], unknown: dict[str, bool], is_hinted: bool
+) -> None:
+    found = report(
+        _delete("aws_instance.old", **old),
+        resource_change("aws_instance.new", actions=("create",), after=new, after_unknown=unknown),
     )
     (finding,) = found.findings
     assert ("moved" in evidence(finding)) is is_hinted
