@@ -3,6 +3,28 @@
 `RULES_VERSION` (in `tf-diff version`) changes when a rule's logic or severity changes, and the
 JSON report's `schema_version` only on a breaking change to its shape. Both are noted here.
 
+## 0.6.2 (2026-12-02)
+
+- Rules version 3, see [docs/rules.md](docs/rules.md). Severity depends on what is lost and
+  where, and one cause gives one finding.
+  - A deleted prod resource is high. Critical is left for lost data and open databases.
+  - A deleted or replaced data store gets only `stateful-data-loss`. A deleted read replica gets
+    `destroy-production-resource`.
+  - A guard like `deletion_protection` or a final snapshot counts only if the plan shows it on.
+  - A bucket deleted with its versioning, policy and public access block is one finding.
+  - A new VPC CIDR is one `wide-blast-radius` on the VPC.
+  - A `for_each` key change is a replacement. A security group rule moved to a new key isn't
+    reported again.
+  - A delete and a create that look like a rename suggest a `moved` block.
+  - KMS keys, Secrets Manager secrets, ECR repositories and Backup vaults count as data stores,
+    log groups and SQS queues as records.
+  - New rule `logging-disabled` for removed flow logs, S3 access logs and alarms.
+  - `backup-disabled` covers S3 versioning, replication and AWS Backup plans.
+  - Capacity, redundancy and encryption findings outside production are lower.
+- Fixed: an unknown attribute inside a nested block was reported when the config set only the
+  block.
+- Clear errors for output of the `hashicorp/setup-terraform` wrapper and for Terraform before 1.1.
+
 ## 0.6.1 (2026-11-30)
 
 - Fixed: `tf-diff --help | head` exited 1 on Linux.
