@@ -13,7 +13,7 @@ from itertools import accumulate
 
 from tfdiff.model.graph import Graph
 from tfdiff.model.plan import Action, Change, Plan, config_address
-from tfdiff.model.values import Known, Unknown
+from tfdiff.model.values import Known, Path, Unknown, Value
 from tfdiff.rules.catalog import Role
 from tfdiff.rules.registry import entry_for
 from tfdiff.rules.rule import Situation
@@ -120,22 +120,34 @@ def _lookalikes(
 ) -> Iterator[tuple[int, int]]:
     if len(gone) * len(new) > MAX_PAIRS:
         return
+    # id, arn, output: computed, unknown on every create, so they can't tell
+    shown = [
+        (fresh, after, {path for path, value in after.items() if isinstance(value, Unknown)})
+        for fresh in new
+        for after in [dict(changes[fresh].after)]
+    ]
     for old in gone:
         known = {path: value for path, value in changes[old].before if isinstance(value, Known)}
-        if not known:
-            continue
-        for fresh in new:
-            after = dict(changes[fresh].after)
-            # id, arn, output: computed, unknown on every create, so they can't tell
-            hidden = {path for path, value in after.items() if isinstance(value, Unknown)}
-            compared = [
-                path
-                for path in known
-                if not any(prefix in hidden for prefix in accumulate((part,) for part in path))
-            ]
-            repeated = sum(1 for path in compared if after.get(path) == known[path])
-            if compared and repeated >= RENAME_MATCH * len(compared):
+        # the known paths under each prefix, so a hidden `output` drops `output.size` too
+        under: dict[Path, list[Path]] = defaultdict(list)
+        for path in known:
+            for prefix in accumulate((part,) for part in path):
+                under[prefix].append(path)
+        for fresh, after, hidden in shown:
+            if _is_alike(known, after, {path for top in hidden for path in under.get(top, ())}):
                 yield old, fresh
+
+
+def _is_alike(known: dict[Path, Known], after: dict[Path, Value], covered: set[Path]) -> bool:
+    compared = len(known) - len(covered)
+    misses = 0
+    for path, value in known.items():
+        if path not in covered and after.get(path) != value:
+            misses += 1
+            # most pairs differ: stop as soon as the share can't be reached any more
+            if compared - misses < RENAME_MATCH * compared:
+                return False
+    return compared > 0
 
 
 def _waves(

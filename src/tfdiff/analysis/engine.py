@@ -1,5 +1,6 @@
 import re
 from dataclasses import replace
+from typing import TypeAlias
 
 from tfdiff.analysis.diff import diff
 from tfdiff.analysis.explain import why
@@ -26,6 +27,8 @@ ABSORBS = {
     blast.ID: frozenset({rebuilt.ID}),
 }
 AVAILABILITY = frozenset(rule.id for rule in RULES if rule.is_availability)
+# an address with its environment tag values before and after the change
+Tagged: TypeAlias = tuple[str, list[str], list[str]]
 
 
 def analyze(plan: Plan, settings: Settings) -> Report:
@@ -138,13 +141,19 @@ def plan_environment(plan: Plan, settings: Settings) -> tuple[str | None, tuple[
     provider `default_tags`) are in it too. Data sources only look things up, often in shared
     infrastructure, so their tags say nothing about this stack.
     """
-    managed = [change for change in plan.changes if change.resource.mode != "data"]
-    notes = _conflicts(managed, settings)
+    keys = _keys(settings)
+    # each side's tags read once: the clash check and the vote both need them
+    sides = [
+        (change.address, _side(change.before, keys), _side(change.after, keys))
+        for change in plan.changes
+        if change.resource.mode != "data"
+    ]
+    notes = _conflicts(sides, settings)
     if settings.environment:
         return settings.environment, notes
     found: dict[str, str] = {}
-    for change in managed:
-        if tag := tagged(change, settings):
+    for _, before, after in sides:
+        if tag := _strictest([*after, *before], settings):
             found.setdefault(_kind(tag, settings), tag)
     if len(found) == 1:
         return next(iter(found.values())), notes
@@ -172,7 +181,10 @@ def tagged(change: Change, settings: Settings) -> str | None:
     update changes it while it is still there, so production on either side is production.
     """
     keys = _keys(settings)
-    names = [*_side(change.after, keys), *_side(change.before, keys)]
+    return _strictest([*_side(change.after, keys), *_side(change.before, keys)], settings)
+
+
+def _strictest(names: list[str], settings: Settings) -> str | None:
     production = [name for name in names if _kind(name, settings) == "production"]
     return next(iter(production or names), None)
 
@@ -201,15 +213,11 @@ def _side(attributes: Attributes, keys: tuple[str, ...]) -> list[str]:
     return [tags[key] for key in keys if key in tags]
 
 
-def _conflicts(changes: list[Change], settings: Settings) -> tuple[str, ...]:
-    keys = _keys(settings)
+def _conflicts(sides: list[Tagged], settings: Settings) -> tuple[str, ...]:
     clashing = [
-        change.address
-        for change in changes
-        if any(
-            len({_kind(name, settings) for name in _side(side, keys)}) > 1
-            for side in (change.before, change.after)
-        )
+        address
+        for address, before, after in sides
+        if any(len({_kind(name, settings) for name in side}) > 1 for side in (before, after))
     ]
     if not clashing:
         return ()
